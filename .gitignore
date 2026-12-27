@@ -1,0 +1,7 @@
+skins/private/
+personal-gallery.json
+__pycache__/
+build/
+*.elf
+node_modules/
+firmware/

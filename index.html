@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MR GLASS · PortaPack skins</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<header><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><circle cx="14" cy="14" r="10.7"/><path d="M22 22l10 10M9 14a5 5 0 0 1 5-5" /></svg><span>MR GLASS</span></div>
+<div id="title"><input id="name" maxlength="45" aria-label="Skin name"><span id="status">Local draft</span></div>
+<div class="tintControl"><label for="tint">Studio</label><input type="color" id="tint" aria-label="Editor colour"><label><input id="match" type="checkbox"> Match skin</label></div><nav><button id="import" title="Open skin file">Open</button><button id="export">Export</button><button class="cta" id="connect">Connect H4M</button></nav></header>
+<main>
+<aside class="left"><div class="heading"><h2>Personal Packs</h2><button id="shuffle" title="New colour and artwork combination">Shuffle</button></div>
+<div class="scopeBar"><select id="scope" aria-label="Skin scope"><option value="all">All screens</option><option value="one">Home only</option></select><button id="same" hidden>Unify all</button></div><small id="scopeInfo"></small><div class="seg" id="library"><button data-shelf="Starter">Starter</button><button data-shelf="Hacker">Hacker</button><button data-shelf="Retro">Retro</button><button data-shelf="Culture">Culture</button><button data-shelf="Classic">Classic</button></div>
+<input type="search" id="findEdition" aria-label="Find an edition" placeholder="Find an edition"><div id="gallery"></div><button id="sources">Get more wallpapers ↗</button><div class="heading"><h2>My packs</h2><button id="save">+ Save copy</button></div>
+<div id="mine"></div>
+<button class="border" id="open2">Import a Personal Pack</button>
+</aside>
+<section class="workspace">
+<div class="tools"><div class="pair"><button id="undo" title="Undo (Ctrl Z)">↶</button><button id="redo" title="Redo">↷</button></div><div class="tabs" id="tabs"><button data-view="Console">Console</button><button data-view="Menu">Design</button><button data-view="Boot">Boot</button></div><button id="zoom" title="Toggle actual size">1×</button></div>
+<div class="editionBanner" id="editionBanner"></div><div class="stage">
+<div class="device"><canvas id="screen" width="240" height="320" tabindex="0" aria-label="H4M skin preview. Use arrow keys and Enter."></canvas></div></div>
+<div id="comparison" hidden>
+<select id="reference" aria-label="H4M reference screen"></select>
+<select id="compareMode" aria-label="Compare with H4M"><option value="design">Pack design</option><option value="original">Original pixels</option><option value="overlay">Skin overlay</option><option value="split">Split view</option></select>
+<input id="divider" type="range" aria-label="Original screen width" min="0" max="240" value="120" hidden>
+</div>
+<div id="transport"></div>
+<div class="bottom"><span id="spec">240 × 320 · RGB565</span><button id="help">Device support ↗</button></div>
+</section>
+<aside class="right"><div class="seg" id="sections"><button data-section="Apps">Apps</button><button data-section="Layout">Layout</button><button data-section="Artwork">Artwork</button></div><div id="inspector"></div><div id="applyBar"><button id="apply" class="cta">Copy to H4M</button><small id="state">Local editor · SD card only</small></div></aside>
+</main>
+<input id="file" type="file" hidden><dialog id="dialog"><form method="dialog"><button aria-label="Close dialog">×</button></form><div id="content"></div></dialog>
+<div id="notice" role="status"></div>
+<script src="retro-art.js"></script><script src="extras-art.js"></script><script src="hacker-art.js"></script><script src="motion.js"></script><script src="art.js"></script><script src="edition-icons.js"></script><script src="edition-boot.js"></script><script src="edition-sound.js"></script><script src="editions.js"></script><script src="menu-icons.js"></script><script src="render.js"></script><script src="selector.js"></script><script src="pack.js"></script><script src="scene.js"></script><script src="device.js"></script><script src="mirror.js"></script><script src="library.js"></script><script src="starter-packs.js"></script><script src="studio.js"></script>
+</body></html>
