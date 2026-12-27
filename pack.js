@@ -98,9 +98,12 @@ function activeFiles(withMenus,withScene){
 function slotPicker(){
  return '<label class="slot">SD library slot <select id="slot">'+Array.from({length:6},(_,i)=>'<option value="'+(i+1)+'">0'+(i+1)+'</option>').join('')+'</select></label>'
 }
-function bundle(n=1,extended=false){
+// Only the three SD data files go in the direct skin ZIP.
+function activeBundle(){return zip(activeFiles(true,true))}
+function bundle(n=1,extended=true){
+ if(typeof selectorImage!=='function')return zip(slotFiles(n,extended));
  return zip({'skin.mrglass':bytes(project()),[appFile]:selectorImage(extended),...slotFiles(n,extended),
- 'README.txt':bytes('Back up your card. Merge APPS and MRGLASS into its root. Keep skin.mrglass on your computer. Use only trusted native apps. Open Utilities > MR GLASS, select a slot, Preview and Apply. Enable splash in Settings and restart. Mayhem 3.0 stock uses the splash. Menu artwork also needs MR GLASS v2 support. The optional MGU companion supplies backgrounds for extra apps on builds with menu support 3. No firmware included.')})
+ 'README.txt':bytes('MR GLASS V1 Beta for H4M with HackRF Pro. Back up the card. Keep skin.mrglass on your computer. Merge APPS and MRGLASS into the SD root. Existing files in this slot will be replaced. Keep the numbered MGS and MGU pair together. Open Utilities > MR.GLASS, choose the slot, Preview and Apply. Enable the splash in Settings and restart. Install only trusted native apps. This kit does not flash firmware.')})
 }
 function validate(p){
  const ok=t=>{if(!t)throw Error('Invalid or incompatible MR GLASS project')};

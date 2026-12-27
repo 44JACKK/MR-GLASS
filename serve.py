@@ -16,7 +16,7 @@ ADDRESS = ("127.0.0.1", 8462)
 HOST = "%s:%d" % ADDRESS
 ORIGIN = "http://" + HOST
 FRAME_LOCK = threading.Lock()
-STATIC = re.compile(r"(?:index\.html|style\.css|[A-Za-z0-9_-]+\.js|(?:assets|images|skins)/[a-zA-Z0-9_/-]+\.(?:webp|png|jpg|jpeg))")
+STATIC = re.compile(r"(?:index\.html|style\.css|logo\.svg|[A-Za-z0-9_-]+\.js|(?:assets|images|skins)/[a-zA-Z0-9_/-]+\.(?:webp|png|jpg|jpeg))")
 BUSY = "Mayhem is busy. Disconnect other serial clients, including Mayhem Hub, and try again."
 
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
 let past=[],future=[],saved=[],timer,playing=false,frame,openPanels=new Set(['Application','Layout','Boot artwork','Colour sequence','Wallpaper','Logo overlay']),seed=0;
+const personalShelfAvailable=typeof starterPacks!=='undefined'&&personal.length>0;
+const featuredSkins=typeof starterPacks==='undefined'?[8,9,17,14,18,12].map(i=>preset(i)):starterPacks;
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function msg(t){$('notice').textContent=t;$('notice').style.display='block';clearTimeout(timer);timer=setTimeout(()=>$('notice').style.display='none',3800)}
 function modal(title,html){$('content').innerHTML='<h2>'+esc(title)+'</h2>'+html;if(!$('dialog').open)$('dialog').showModal()}
@@ -8,7 +10,7 @@ function persist(){try{localStorage.setItem('mrglass.draft',JSON.stringify(S));$
 function push(){past.push(structuredClone(S));if(past.length>24)past.shift();future.length=0}
 function updateDeviceText(){
  const info=$('deviceText');
- if(info)info.textContent='H4M text · '+(hardwareText(S.caption,15)||'Mayhem')+'. Status icons may shorten the title. Boot keeps the full text.';
+ if(info)info.textContent='H4M text · '+(hardwareText(S.caption,15)||'MR GLASS')+'. Status icons may shorten the title. Boot keeps the full text.';
 }
 function sync(){
  updateDeviceText();updateChrome();draw();persist();$('undo').disabled=!past.length;$('redo').disabled=!future.length}
@@ -22,7 +24,13 @@ function upload(k){
  if(file.size>12000000||!/^image\/(png|jpeg|webp|bmp)$/.test(file.type))throw Error('Choose a PNG, JPEG, WebP or BMP under 12 MB.');
  let im=await createImageBitmap(file),scale=Math.min(1,(k==='badge'?104:640)/Math.max(im.width,im.height));
  let a=canvas(Math.max(1,Math.round(im.width*scale)),Math.max(1,Math.round(im.height*scale)));a.getContext('2d').drawImage(im,0,0,a.width,a.height);im.close();
- let src=a.toDataURL();images.set(src,a);
+ // Keep even uncompressible transparent images within the project import limit.
+ let src=a.toDataURL();
+ if(src.length>=2000000){
+  const b=canvas(Math.max(1,Math.round(a.width*0.9)),Math.max(1,Math.round(a.height*0.9)));
+  b.getContext('2d').drawImage(a,0,0,b.width,b.height);a=b;src=a.toDataURL()
+ }
+ images.set(src,a);
  change(()=>{if(k==='badge')S.badges[key]=src;else if(k==='logo'){S.logo=src;S.showLogo=true}else Object.assign(editing(),{wall:src,source:'',zoom:100,panX:50,panY:50})})
  })}
 function gallery(){
@@ -38,8 +46,8 @@ function gallery(){
  $('library').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.shelf===shelf));
  const searching=$('findEdition').value.trim();
  if(shelf==='Starter'||searching){
-  for(const [i,s] of starterPacks.entries()){
-   if(searching&&i>1)continue;
+  for(const s of featuredSkins){
+   if(searching&&!s.wall)continue;
    const b=document.createElement('button'),a=canvas(200,156),t=document.createElement('span');
    b.className='skin'+(look().source===s.source&&look().theme===s.theme?' active':'');
    const g=a.getContext('2d');
@@ -48,7 +56,7 @@ function gallery(){
    b.onclick=()=>applyLook(structuredClone(s));$('gallery').append(b)
   }
  }
- if(searching||shelf==='Personal')personalShelf();
+ if(personalShelfAvailable&&(searching||shelf==='Personal'))personalShelf();
  themes.forEach((t,i)=>{if(searching||shelf===(t[4]||(t[3]?'Hacker':'Classic')))tile(preset(i),'gallery',i)});
  if(searching&&!$('gallery').querySelector('.skin:not([hidden])'))$('gallery').innerHTML='<p class="hint">No matching editions</p>';
  saved.forEach(s=>tile(s,'mine',-1));
@@ -70,19 +78,19 @@ function inspector(){
  const btn=(id,t)=>'<button id="'+id+'">'+t+'</button>';
  const sub=(...bs)=>'<div class="sub">'+bs.join('')+'</div>';
  $('sections').innerHTML=(view==='Boot'?['Startup','Artwork']:['Edition','Apps','Layout','Artwork']).map(v=>'<button data-section="'+v+'" class="'+(v===section?'active':'')+'">'+v+'</button>').join('');
- let controls='<div class="heading"><h2>'+({Edition:'Personal Pack',Apps:'Application',Layout:'Layout',Artwork:'Artwork',Startup:'Startup'})[section]+'</h2>'+btn('reset','Reset')+'</div>';
+ let controls='<div class="heading"><h2>'+({Edition:'Skin style',Apps:'Application',Layout:'Layout',Artwork:'Artwork',Startup:'Startup'})[section]+'</h2>'+btn('reset','Reset')+'</div>';
  if(view==='Menu'){
  if(section==='Edition')controls+=editionControls(L,{select,range,text,color,row,btn,sub});
- if(section==='Apps'&&native)controls+='<div class="appform">'+select('Original','jump',visibleNames(S,menu),k)+'<p class="hint">This entry keeps its native name, icon and action. Use Edition and Artwork for the surrounding menu. This preview uses a reference inventory. Installed apps can differ. The extended menu design needs renderer v3.</p></div>';
+ if(section==='Apps'&&native)controls+='<div class="appform">'+select('Original','jump',visibleNames(S,menu),k)+'<p class="hint">This entry keeps its native name, icon and action. Use Edition and Artwork for the surrounding menu. This preview uses a reference inventory. Installed apps can differ. Full menu styling needs MR GLASS firmware.</p></div>';
  if(section==='Apps'&&!native)controls+='<div class="appform">'+select('Original','jump',visibleNames(S,menu),k)+text('Display name','alias',S.alias[k]??k,18)+select('Icon','symbol',iconNames,ix)+sub(btn('badge','Upload icon'),btn('defaultIcon','Restore icon'))+sub(btn('allIcons','Restore all default icons'))+sub(btn('earlier','← Earlier'),btn('later','Later →'))+'</div><div class="iconlist">'+iconNames.map(v=>'<button data-icon="'+v+'" title="'+v+'" aria-label="Use '+v+' icon" class="'+(ix===v&&!S.badges[k]?'active':'')+'"><svg width="22" height="22" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" fill="none" d="'+icons[v]+'"/></svg></button>').join('')+'</div><p class="hint">Select an app on the screen. Drag to reorder, or double-click a menu to open it. Display names keep the original app shortcuts.</p>';
- if(section==='Layout')controls+='<div class="appform">'+text('Home title','caption')+text('Tagline','subtitle',S.subtitle,35)+row('Home grid','<select aria-label="Home grid" data-key="cols"><option value="3" '+(S.cols===3?'selected':'')+'>3 × 4</option><option value="2" '+(S.cols===2?'selected':'')+'>2 × 6</option></select>')+select('Arrangement','layout',editionOptions)+
- range('Side width','sideWidth',62,110,'px')+range('Icon size','iconScale',70,120)+select('Letter case','labelCase',['Auto','Original','Uppercase','Lowercase'])+range('Label position','labelOffset',-3,3,'px')+color('Focus','accent')+color('Labels','ink')+range('Tile tint','glass')+(['classic','cosmic'].includes(L.family)?range('Corners','radius',0,18,'px'):'')+range('Type size','size',9,15,'px')+select('Typeface','font',editionFonts)+'</div><p class="hint">Home text is shared with Boot. The v2 menu fits 15 ASCII title characters. The full title and tagline appear on the boot design. Side width controls Sides layouts. List puts icons beside labels on wide tiles.</p>';
+ if(section==='Layout')controls+='<div class="appform">'+text('Home title','caption')+text('Boot tagline','subtitle',S.subtitle,35)+row('Home grid','<select aria-label="Home grid" data-key="cols"><option value="3" '+(S.cols===3?'selected':'')+'>3 × 4</option><option value="2" '+(S.cols===2?'selected':'')+'>2 × 6</option></select>')+select('Arrangement','layout',editionOptions)+
+ range('Side width','sideWidth',62,110,'px')+range('Icon size','iconScale',70,120)+select('Letter case','labelCase',['Auto','Original','Uppercase','Lowercase'])+range('Label position','labelOffset',-3,3,'px')+color('Focus','accent')+color('Labels','ink')+range('Tile tint','glass')+(['classic','cosmic'].includes(L.family)?range('Corners','radius',0,18,'px'):'')+range('Type size','size',9,15,'px')+select('Typeface','font',editionFonts)+'</div><p class="hint">Home text is shared with Boot. Home fits 15 ASCII title characters. The full title and tagline appear on the boot design. Side width controls Sides layouts. List puts icons beside labels on wide tiles.</p>';
  }else if(section==='Startup'){
- controls+=panel('Boot artwork',text('Title','caption')+text('Tagline','subtitle',S.subtitle,35)+range('Title size','captionSize',14,54,'px')+range('Position','captionY',32,277,'')+color('Title ink','ink')+color('Tagline ink','accent'));
+ controls+=panel('Boot artwork',text('Title','caption')+text('Boot tagline','subtitle',S.subtitle,35)+range('Title size','captionSize',14,54,'px')+range('Position','captionY',32,277,'')+color('Title ink','ink')+color('Tagline ink','accent'));
  controls+=panel('Colour sequence',row('Enable','<input type="checkbox" aria-label="Enable sequence" data-key="enabled" '+(S.enabled?'checked':'')+'>')+'<div class="stops">'+S.stops.map((c,i)=>'<button aria-label="Colour '+(i+1)+'" style="background:'+c+'" data-stop="'+i+'" class="'+(i===stop?'active':'')+'"></button>').join('')+'</div>'+color('Step '+(stop+1),'stop',S.stops[stop])+sub(btn('addStop','+ Colour'),btn('delStop','− Colour'))+range('Per step','duration',450,1600,'ms')+select('Transition','effect',['Fade','Step'])+'<p class="hint">The separate boot image works on stock Mayhem. The menu skin and colour sequence need MR GLASS firmware.</p>')
  }
  if(section==='Artwork')controls+=panel('Wallpaper',
- (stillSource(L)?'<p class="hint">Static personal wallpaper</p>':select('Motion','motion',['Off','Rain','Radar','Glitter'])+(view==='Menu'?row('Show static menu','<input id="deviceFx" aria-label="Show static menu" type="checkbox" '+(deviceFx?'checked':'')+'>'):'')+'<p class="hint">Move or click the screen to interact. Full effects run in the editor. Menus on the H4M use still tiles. Rain moves in the MR GLASS selector.</p>')+sub(btn('wall','Upload image'),btn('clearwall','Use preset'))+range('Zoom','zoom',100,250)+range('Horizontal','panX')+range('Vertical','panY')+range('Darken','shade')+range('Scanlines','grain',0,70));
+ (stillSource(L)?'<p class="hint">Static personal wallpaper</p>':select('Motion','motion',['Off','Rain','Radar','Glitter'])+(view==='Menu'?row('Show static menu','<input id="deviceFx" aria-label="Show static menu" type="checkbox" '+(deviceFx?'checked':'')+'>'):'')+'<p class="hint">Interactive motion is a preview. On MR GLASS, Rain uses the gap between two side columns up to 96 pixels wide.</p>')+sub(btn('wall','Upload image'),btn('clearwall','Use preset'))+range('Zoom','zoom',100,250)+range('Horizontal','panX')+range('Vertical','panY')+range('Darken','shade')+range('Scanlines','grain',0,70));
  if(section==='Artwork')controls+=panel('Logo overlay',sub(btn('logo','Upload logo'),btn('clearlogo','Remove'))+(S.logo?row('Visible','<input aria-label="Visible" type="checkbox" data-key="showLogo" '+(S.showLogo?'checked':'')+'>')+range('Opacity','logoOpacity')+range('Width','logoSize',12,320,'px')+range('X','logoX',0,240,'')+range('Y','logoY',0,304,''):'<p class="hint">Transparent PNGs work well. Your logo sits behind the menu icons and on the boot artwork.</p>'));
  el.innerHTML=controls;el.scrollTop=scroll;
  updateDeviceText();redrawIconStrip(el,L);
@@ -160,7 +168,7 @@ function transport(){
  $('menu').onchange=e=>{menu=e.target.value;selected=0;renderUI();playCue(look().cue,'open')};
  $('minus').onclick=()=>move(-1);$('plus').onclick=()=>move(1);$('enter').onclick=enter;
  const total=visibleNames(S,menu).length;
- $('spec').textContent=menu==='Home'?'Design · 240 × 320':total+' entries · v3 preview';
+ $('spec').textContent=menu==='Home'?'Design · 240 × 320':total+' entries · preview';
  if(total>tiles(S,menu)){
   const b=document.createElement('button');b.textContent='Next page';b.id='pageNext';
   const prev=document.createElement('button');prev.textContent='‹';prev.setAttribute('aria-label','Previous page');
@@ -202,8 +210,11 @@ $('screen').onpointerdown=e=>{
   else advancePage(dir);
   draw();inspector();return
  }
- if(menu==='Home'&&(y<16||y>=304)){
-  section='Edition';inspector();const field=$('inspector').querySelector(y<16?'[data-key="caption"]':'[data-key="subtitle"]');
+ if(menu==='Home'&&y>=304){
+  msg('The device sets the version and clock. Edit the boot tagline in Startup.');return
+ }
+ if(menu==='Home'&&y<16){
+  section='Edition';inspector();const field=$('inspector').querySelector('[data-key="caption"]');
   field.focus();field.select();return
  }
  drag=hit(e);if(drag>=0){playCue(look().cue,'select');if(section!=='Artwork')section='Apps';selected=drag;draw();inspector();$('screen').setPointerCapture(e.pointerId)}};
@@ -235,20 +246,64 @@ $('shuffle').onclick=()=>{
 };
 $('save').onclick=()=>{try{localStorage.setItem('mrglass.mine',JSON.stringify([S,...saved]));saved.unshift(structuredClone(S));gallery();msg('Saved to My packs on this browser.')}catch{msg('Browser storage is full. Export a skin file instead.')}};
 $('import').onclick=$('open2').onclick=()=>pick('.mrglass,.json',async f=>{if(f.size>16000000)throw Error('File is too large');let p=JSON.parse(await f.text());if(view==='Console')setView('Menu');await restore(p)});
+function addArtwork(){
+ if(view==='Console')setView('Menu');
+ section='Artwork';openPanels.add('Wallpaper');inspector();upload('wall')
+}
+$('imageShortcut').onclick=addArtwork;
 $('export').onclick=()=>{
- modal('Export Personal Pack','<p>Keep the editable project on your computer. To switch designs offline, copy the SD kit to your card and open Utilities → MR GLASS.</p>'+slotPicker()+
- '<label class="slot"><input type="checkbox" id="extendedKit"> Add experimental menu layers · renderer v3 only</label><button id="bundle" class="cta">Download SD kit · ZIP</button><button id="slotFile">Pack only · MGS</button><button id="project">Save editable project</button>'+
- '<p>The kit includes the native selector and your chosen slot. Only install trusted apps. Share the MGS alone to share artwork. A slot with the same number will be replaced.</p>'+
- '<button id="bmp">Boot image · splash.bmp</button><button id="binary">v2 menu only · MRGLS.BIN</button><button id="png">Save preview · PNG</button>'+
- '<p>Stock Mayhem displays the splash. v2 supports built-in tiles. Optional MGU layers require the new selector and a compatible Mayhem renderer. Stock firmware keeps its own menus. Share only artwork you can redistribute.</p>');
- $('slotFile').onclick=()=>download(slotName(+$('slot').value).split('/')[1],slotData());
-  $('project').onclick=()=>download(slug()+'.mrglass',project(),'application/json');
- $('binary').onclick=()=>download('MRGLS.BIN',skinBin());
- $('bundle').onclick=()=>download(slug()+'.zip',bundle(+$('slot').value,$('extendedKit').checked),'application/zip');$('bmp').onclick=()=>download('splash.bmp',bmp(),'image/bmp');$('png').onclick=()=>$('screen').toBlob(b=>download(slug()+'.png',b,'image/png'))
+ modal('Export '+(S.name.trim()||'skin'),
+  '<button id="activeKit" class="cta">Download active skin · ZIP</button>'+
+  '<p>For MR GLASS firmware. Back up your card, extract all three files to its root and restart. This replaces the menu and boot image.</p>'+
+  '<button id="project">Save editable project · .mrglass</button>'+
+  '<details><summary>Save a slot for the SD switcher</summary>'+slotPicker()+
+  '<p>Keep the numbered pair together. Choose an inactive slot and extract to the SD root. Switch designs in Utilities → MR.GLASS.</p>'+
+  (hasSelector()?'<label class="slot"><input type="checkbox" id="withApp" checked> Include the MR.GLASS companion app</label>':'')+
+  '<button id="bundle">Download library slot · ZIP</button></details>'+
+  '<details><summary>Boot image and screenshots</summary>'+
+  '<button id="bmp">Boot image · splash.bmp</button><button id="png">Save preview · PNG</button></details>');
+ $('project').onclick=()=>download(slug()+'.mrglass',project(),'application/json');
+ $('activeKit').onclick=()=>download(slug()+'-active.zip',activeBundle(),'application/zip');
+ $('bundle').onclick=()=>{
+  const n=+$('slot').value;
+  const payload=$('withApp')?.checked?bundle(n,true):zip(slotFiles(n,true));
+  download(slug()+'-slot-0'+n+'.zip',payload,'application/zip')
+ };
+ $('bmp').onclick=()=>download('splash.bmp',bmp(),'image/bmp');
+ $('png').onclick=()=>$('screen').toBlob(b=>download(slug()+'.png',b,'image/png'))
 };
-$('help').onclick=()=>modal('Using MR GLASS','<p>Console reads the page currently open on your device. Compare in Design lets you slide between its exact pixels and your custom menu. Skin overlay estimates a background on the native page. These comparisons never change the radio or go into the skin file.</p><p>Click the Home title or footer to edit it. Click an app to edit it. Drag to move it, or hold Shift and use the arrow keys. Double-click a menu to open it. Escape returns home.</p><p>Stock Mayhem uses a static 240 × 304 splash. Enable splash in Settings. Back up existing files before copying manually.</p><p>v2 supports built-in menu tiles. The proposed extended renderer adds SD app panels and Games. The reference list can differ from your card. Use All screens for shared styling and select a menu below the screen for individual overrides. Unify all clears overrides. App controls keep their native appearance. Rain also moves inside the selector.</p><p>Connect with desktop Chrome or Edge. Close Mayhem Hub’s connection first, or choose the SD card in SD over USB mode. No firmware is flashed.</p>');
+function firmwareGuide(){
+ const instructions='https://github.com/portapack-mayhem/mayhem-firmware/wiki/Update-firmware';
+ const hub='https://hackrf.app/';
+ const link=(url,label,cls='')=>'<a class="guideLink '+cls+'" target="_blank" rel="noopener noreferrer" href="'+url+'">'+label+' ↗</a>';
+ modal('MR GLASS firmware',
+  '<p class="buildName">V1 Beta · H4M + HackRF Pro</p>'+
+  '<p>Mayhem v3.0.0 fork · HackRF Pro R1 · 4 MB. Install once. Studio edits skins and the MR.GLASS app switches them offline.</p>'+
+  '<p><strong>MRGLS.V1.BETA-H4M-Pro.ppfw.tar</strong> is in the extracted project folder. Keep the file intact.</p>'+
+  '<ol class="installSteps"><li>Back up your microSD. This replaces matching apps, the active skin, the splash and slots 05–06. Use stable power.</li>'+
+  '<li>With Mayhem running, connect by USB in desktop Chrome or Edge. In Mayhem Hub choose the custom firmware option and select your MR GLASS <strong>.ppfw.tar</strong> file. Keep it connected until it restarts.</li>'+
+  '<li>After restart check for <strong>MRGLS.V1.BETA</strong>. Close Hub and return here to send a skin.</li></ol>'+
+  (card?'<button id="disconnectGuide">Disconnect from Studio first</button>':link(hub,'Open Mayhem Hub','cta'))+
+  '<details><summary>Install from SD card</summary><p>With Mayhem running, copy the Pro .ppfw.tar to the FIRMWARE folder on the card. Open Utilities → Flash Utility and select the package.</p></details>'+
+  '<details><summary>Return to stock or start without Mayhem</summary>'+
+  '<p>For stock, back up the card, restore the original splash and select the official stable update for your board in Mayhem Hub. Restore matching SD apps too.</p>'+
+  '<p>Hub needs Mayhem already running. For a first install or recovery, follow the board-specific instructions.</p>'+link(instructions,'Mayhem update and recovery guide')+'</details>');
+ if(card)$('disconnectGuide').onclick=async()=>{await disconnect();firmwareGuide()}
+}
+$('firmware').onclick=firmwareGuide;
+$('help').onclick=()=>{
+ modal('Use MR GLASS',
+  '<p><strong>Install once.</strong> The H4M + HackRF Pro beta adds skin support to Mayhem. Stock firmware displays only the boot image.</p>'+
+  '<button id="firmwareHelp">Installation and recovery</button>'+
+  '<p><strong>Design.</strong> Pick a skin or add your own image. Click a tile to edit it. Drag to reorder. Double-click a menu to open it. Escape returns Home.</p>'+
+  '<p><strong>Apply.</strong> Connect over USB or export an active skin ZIP. To keep designs on the card, save a slot and open Utilities → MR.GLASS.</p>'+
+  '<p><strong>Compare.</strong> Console reads the screen on your H4M. Use Original pixels or Split view to compare with Design. Overlays stay in the preview.</p>');
+ $('firmwareHelp').onclick=firmwareGuide
+};
 (async()=>{
+ const privateTab=document.querySelector('[data-shelf="Personal"]');
+ if(privateTab&&!personalShelfAvailable)privateTab.remove();
  shelf='Starter';
- try{for(const item of starterPacks){validate(item);await loadImages(item)}}
+ try{for(const item of featuredSkins){validate(item);await loadImages(item)}}
  catch{msg('A starter image could not be loaded.');shelf='Hacker'}
  try{saved=JSON.parse(localStorage.getItem('mrglass.mine')||'[]').map(validate);for(let q of saved)await loadImages(q);let draft=localStorage.getItem('mrglass.draft');if(draft){let q=validate(JSON.parse(draft));await loadImages(q);S=q}else S=preset(8)}catch{saved=[];msg('Could not reopen the local draft. Opening a preset.')}renderUI()})();

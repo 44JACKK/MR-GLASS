@@ -12,6 +12,11 @@ static u32 bytes[7],cursor[7];
 static int in_use[7],in,out,fail_rename,short_write,painted;
 static int directory,stat_error,close_error;
 static u8 sample_slot;
+#ifndef MRGLASS_LEGACY
+static u8 scene[SCENE_SIZE+1];
+static u32 scene_len,scene_cursor;
+static int scene_open,scene_close_error,scene_unavailable;
+#endif
 static int file(Path s){
     if(s==slots[sample_slot])return 0;
     for(int i=0;i<2;i++){
@@ -23,13 +28,34 @@ static int file(Path s){
     abort();
 }
 static int fsopen(void *h,Path p,u8 mode){
+#ifndef MRGLASS_LEGACY
+    if(p==scenes[sample_slot]){
+        assert(h==output&&mode==READ&&!scene_open);
+        if(scene_unavailable)return NO_FILE;
+        scene_open=1;scene_cursor=0;return 0;
+    }
+    assert(!scene_open);
+#endif
     int n=file(p);
     if(h==input){assert(mode==READ);if(n<0||!in_use[n]||n==directory)return NO_FILE;in=n;}
     else{assert(h==output&&mode==WRITE_NEW&&n>=3&&n<=4);if(in_use[n])return 8;bytes[n]=0;in_use[n]=1;out=n;}
     cursor[n]=0;return 0;
 }
-static int fsclose(void *h){assert(h==input||h==output);return h==input&&in==close_error;}
+static int fsclose(void *h){
+    assert(h==input||h==output);
+#ifndef MRGLASS_LEGACY
+    if(h==output&&scene_open){scene_open=0;return scene_close_error;}
+#endif
+    return h==input&&in==close_error;
+}
 static int fsread(void *h,void *p,u32 n,u32 *got){
+#ifndef MRGLASS_LEGACY
+    if(h==output){
+        assert(scene_open&&scene_cursor<=scene_len);
+        if(n>scene_len-scene_cursor)n=scene_len-scene_cursor;
+        memcpy(p,scene+scene_cursor,n);*got=n;scene_cursor+=n;return 0;
+    }
+#endif
     assert(h==input);
     if(n>bytes[in]-cursor[in]) n=bytes[in]-cursor[in];
     memcpy(p,data[in]+cursor[in],n);*got=n;cursor[in]+=n;return 0;
@@ -71,6 +97,8 @@ static void tap(int x,int y){
 }
 int main(int argc,char **argv){
     assert(argc==2);
+    assert(!strcmp(_standalone_application_information.name,"MR.GLASS"));
+    assert(_standalone_application_information.location==0);
     FILE *f=fopen(argv[1],"rb");assert(f&&fread(package,1,LEN+1,f)==LEN);fclose(f);
     assert(header(package));
     memcpy(buf,package,64);buf[17]=1;assert(!header(buf));
@@ -85,7 +113,7 @@ int main(int argc,char **argv){
         buf[invalid[j]]=1;assert(!menu_index(buf));buf[invalid[j]]=0;
     }
     memcpy(buf+2016,"MGU1",4);buf[2020]=1+selected;
-#ifdef MRGLASS_EXTENDED
+#ifndef MRGLASS_LEGACY
     assert(menu_index(buf));
 #else
     assert(!menu_index(buf));
@@ -95,7 +123,17 @@ int main(int argc,char **argv){
     buf[2020]=1+selected;buf[2021]=128;assert(!menu_index(buf));
     memcpy(buf,package+LEN-BMP,54);assert(splash_header(buf));
     buf[18]=1;assert(!splash_header(buf));
-    for(int test=0;test<17;test++){
+    int cases=17;
+#ifndef MRGLASS_LEGACY
+    if(package[64+sizeof thumb+2020]){
+        char path[4096];size_t len=strlen(argv[1]);
+        assert(len<sizeof path&&len>4&&!strcmp(argv[1]+len-4,".MGS"));
+        memcpy(path,argv[1],len+1);path[len-1]='U';
+        f=fopen(path,"rb");assert(f&&fread(scene,1,sizeof scene,f)==SCENE_SIZE);fclose(f);
+        cases=26;
+    }
+#endif
+    for(int test=0;test<cases;test++){
         memset(in_use,0,sizeof in_use);memset(headers,0,sizeof headers);
         in_use[0]=in_use[1]=in_use[2]=1;bytes[1]=bytes[2]=1;data[1][0]=1;data[2][0]=2;
         memcpy(data[0],package,LEN);bytes[0]=LEN;page=LIST;selected=sample_slot;
@@ -114,6 +152,15 @@ int main(int argc,char **argv){
         directory=test==11?2:test==12?6:-1;
         stat_error=test==13?2:test==14?6:-1;
         close_error=test==15?6:-1;
+#ifndef MRGLASS_LEGACY
+        scene_len=SCENE_SIZE;
+        scene_unavailable=test==17;
+        if(test==18)scene_len--;
+        if(test==19)scene_len++;
+        int corrupt=test==20?0:test==21?8:test==22?12:test==23?16:test==24?SCENE_SIZE-1:-1;
+        if(corrupt>=0)scene[corrupt]^=1;
+        scene_close_error=test==25;
+#endif
         initialize(table);paint();assert(compatible&&headers[sample_slot][0]);
         encoder(1);key(3);assert(selected==sample_slot);
         tap(180,295);assert(page==PREVIEW);paint();
@@ -124,7 +171,14 @@ int main(int argc,char **argv){
         touch(115,295,0);touch(60,279,0);touch(60,295,2);assert(page==PREVIEW);
         if(test==8)key(4);else tap(60,295);
         paint();
-        if(test==0||test==8||test==16){
+#ifndef MRGLASS_LEGACY
+        assert(!scene_open);
+        if(corrupt>=0)scene[corrupt]^=1;
+#endif
+        if(test>=17){
+            assert(page==PAIR_ERROR&&in_use[1]&&in_use[2]&&data[1][0]==1&&data[2][0]==2);
+            assert(in_use[5]&&in_use[6]&&data[5][0]==5&&data[6][0]==6);
+        }else if(test==0||test==8||test==16){
             assert(page==SAVED&&bytes[1]==MENU&&bytes[2]==BMP);
             assert(!memcmp(data[1],package+64+sizeof thumb,MENU)&&!memcmp(data[2],package+LEN-BMP,BMP));
             assert(in_use[5]&&data[5][0]==1&&in_use[6]==(test!=8));
@@ -136,6 +190,7 @@ int main(int argc,char **argv){
         }else assert(page==FAILED&&data[1][0]==1&&data[2][0]==2&&in_use[1]&&in_use[2]);
         assert(in_use[3]==(test==9)&&!in_use[4]);
     }
+    if(cases>17) puts("Paired layer checks passed, including wrong slot, ID, CRC, file length, missing file and failed close.");
     page=LIST;headers[sample_slot][16]=1;painted=0;
     for(int j=0;j<120;j++)event(NULL);
     assert(painted>0);shutdown();int old=painted;

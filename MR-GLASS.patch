@@ -1,0 +1,858 @@
+diff --git a/firmware/application/ui/ui_btngrid.hpp b/firmware/application/ui/ui_btngrid.hpp
+--- a/firmware/application/ui/ui_btngrid.hpp
++++ b/firmware/application/ui/ui_btngrid.hpp
+@@ -88,6 +88,7 @@
+     bool on_encoder(const EncoderEvent event) override;
+     bool blacklisted_app(GridItem new_item);
+ 
++    void paint(Painter& painter) override;
+     void reload_items();
+     void update_items();
+     void set_btn_height_fixed(uint8_t h) {
+@@ -99,19 +100,26 @@
+ 
+    protected:
+     virtual void on_populate() = 0;
++    void mr_glass_menu(uint8_t group);
+ 
+    private:
+     int rows_{3};
+     bool keep_highlight{false};
++    uint8_t pack_group_{0};
+ 
+     std::vector<GridItem> menu_items{};
+     std::vector<std::unique_ptr<NewButton>> menu_item_views{};
+ 
+-    Button button_pgup{
++    class PageButton final : public Button {
++       public:
++        using Button::Button;
++        void paint(Painter& painter) override;
++    };
++    PageButton button_pgup{
+         {0, 1324, 120, 16},
+         "       "};
+ 
+-    Button button_pgdown{
++    PageButton button_pgdown{
+         {121, 1324, 119, 16},
+         "         "};
+ 
+diff --git a/firmware/application/ui/ui_btngrid.cpp b/firmware/application/ui/ui_btngrid.cpp
+--- a/firmware/application/ui/ui_btngrid.cpp
++++ b/firmware/application/ui/ui_btngrid.cpp
+@@ -25,6 +25,7 @@
+  */
+ 
+ #include "ui_btngrid.hpp"
++#include "mr_glass.hpp"
+ #include "rtc_time.hpp"
+ #include "sd_card.hpp"
+ #include <algorithm>
+@@ -71,6 +72,11 @@
+ }
+ 
+ void BtnGridView::set_parent_rect(const Rect new_parent_rect) {
++    // Mayhem keeps Home alive while the offline selector switches packs.
++    if (!show_arrows && this==mr_glass::owner && screen_width==240 && screen_height==320) {
++        set_max_rows(mr_glass::home_columns);
++        set_btn_height_fixed(mr_glass::home_columns==3?72:48);
++    }
+     View::set_parent_rect(new_parent_rect);
+ 
+     int space_available = parent_rect().size().height() - 16;  // leave space for arrows
+@@ -91,7 +97,7 @@
+ 
+     button_w = screen_width / rows_;
+     for (size_t c = 0; c < displayed_max; c++) {
+-        auto item = std::make_unique<NewButton>();
++        auto item = std::make_unique<mr_glass::Tile>();
+         add_child(item.get());
+         item->set_vertical_center(true);
+         item->set_parent_rect({(int)(c % rows_) * button_w,
+@@ -203,6 +209,11 @@
+ 
+ void BtnGridView::reload_items() {
+     menu_items.clear();
++    if (mr_glass::scene.grid==this) {
++        mr_glass::rain.forget();
++        mr_glass::scene.reset();
++    }
++    pack_group_ = 0;
+     on_populate();
+     set_highlighted(highlighted_item, true);
+     show_hide_arrows();
+@@ -210,12 +221,82 @@
+     set_dirty();  // Redraw the now potentially empty space as well
+ }
+ 
++void BtnGridView::mr_glass_menu(uint8_t group) {
++    auto index = std::make_unique<mr_glass::Index>();
++    if (!index->load()) return;
++    pack_group_ = group;
++    // Search borrows the Utilities style but retains its own ranking and labels.
++    mr_glass::scene.set(this,*index,group==8?3:group);
++    if (group==8) return;
++    // Move complete GridItems, including callbacks. Unrecognised entries keep their slots.
++    for (size_t i = 0; i < menu_items.size(); ++i) {
++        const auto* best = index->find(group, menu_items[i].text);
++        if (!best) continue;
++        size_t at = i;
++        for (size_t j = i + 1; j < menu_items.size(); ++j) {
++            const auto* x = index->find(group, menu_items[j].text);
++            if (x && x < best) { best = x; at = j; }
++        }
++        if (i != at) std::swap(menu_items[i], menu_items[at]);
++    }
++}
++
++void BtnGridView::PageButton::paint(Painter& painter) {
++    const auto r = screen_rect();
++    if (!mr_glass::scene.active() || parent() != mr_glass::owner ||
++        r.top() != 304 || r.height() != 16 || r.width() != 120) {
++        Button::paint(painter);
++        return;
++    }
++    const Color accent{mr_glass::scene.highlight()};
++    const Color dark{uint16_t{0x0842}};
++    const bool pressed = has_focus() || highlighted();
++    const Color bg = pressed ? accent : dark;
++    const Color fg = pressed ? dark : accent;
++    const auto label = text();
++    painter.fill_rectangle(r, bg);
++    if (label.find_first_not_of(' ') != std::string::npos) {
++        const auto& face = style().font;
++        const auto extent = face.size_of(label);
++        painter.draw_string({r.left() + (r.width() - extent.width()) / 2,
++                             r.top() + (r.height() - extent.height()) / 2},
++                            face, fg, bg, label);
++        painter.draw_hline({r.left() + 4, r.top()}, r.width() - 8, fg);
++    }
++}
++
++void BtnGridView::paint(Painter& painter) {
++    if (pack_group_ && mr_glass::scene.background(this)) return;
++    View::paint(painter);
++}
++
+ void BtnGridView::update_items() {
++    std::unique_ptr<mr_glass::Index> skin;
++    if (pack_group_) {
++        skin = std::make_unique<mr_glass::Index>();
++        if (!skin->load()) skin.reset();
++    }
+     size_t i = 0;
+ 
+     Color bg_color = portapack::persistent_memory::menu_color();
+ 
+     for (auto& item : menu_item_views) {
++        auto& tile = static_cast<mr_glass::Tile&>(*item);
++        tile.start = 0;
++        tile.native = false;
++        if (skin && i + offset < menu_items.size()) {
++            tile.native = true;
++            const auto entry = skin->find(pack_group_, menu_items[i + offset].text);
++            // A scrolled row no longer lines up with the saved artwork.
++            // Use a template at the visible position and preserve the live glyph.
++            const bool aligned = entry && displayed_max && (entry-skin->entries-
++                (pack_group_==1?0:pack_group_==2?12:pack_group_==3?25:pack_group_==4?31:pack_group_==5?51:56))
++                % static_cast<int>(displayed_max)==static_cast<int>(i);
++            if (entry && (aligned || !mr_glass::scene.base) && entry->w == button_w && entry->h == button_h) {
++                tile.start = entry->start;
++                tile.native = false;
++            }
++        }
+         if ((i + offset) >= menu_items.size()) {
+             item->hidden(true);
+             item->set_text(" ");
+@@ -350,6 +431,10 @@
+ void BtnGridView::on_hide() {
+     sd_card::status_signal -= sd_card_status_signal_token;
+ 
++    if (mr_glass::scene.grid==this) {
++        mr_glass::rain.forget();
++        mr_glass::scene.reset();
++    }
+     View::on_hide();
+     clear();
+     set_arrow_up_enabled(false);
+diff --git a/firmware/application/ui_navigation.cpp b/firmware/application/ui_navigation.cpp
+--- a/firmware/application/ui_navigation.cpp
++++ b/firmware/application/ui_navigation.cpp
+@@ -23,6 +23,7 @@
+  */
+ 
+ #include "ui_navigation.hpp"
++#include "ui/mr_glass.hpp"
+ 
+ #include "event_m0.hpp"
+ #include "portapack_persistent_memory.hpp"
+@@ -37,6 +38,7 @@
+ #include "ui_fileman.hpp"
+ #include "ui_flash_utility.hpp"
+ #include "ui_font_fixed_8x16.hpp"
++#include "ui_font_fixed_5x8.hpp"
+ #include "ui_freqman.hpp"
+ #include "ui_iq_trim.hpp"
+ #include "ui_looking_glass_app.hpp"
+@@ -497,6 +499,7 @@
+     if (!pmem::ui_hide_sd_card()) status_icons.add(&sd_card_status_view);
+ 
+     status_icons.update_layout();
++    if (nav_.is_top()) show_pack_title();
+ 
+     // Clock status: distinct icon per reference source (issue #3260):
+     // external SMA/TCXO input, PortaPack onboard TCXO, or HackRF onboard crystal.
+@@ -551,7 +554,35 @@
+     }
+ }
+ 
++void SystemStatusView::MenuTitle::paint(Painter& painter) {
++    if (!mr_glass::scene.active()) {
++        Text::paint(painter);
++        return;
++    }
++    const auto r = screen_rect();
++    if (r.width() < 8) return;
++    const auto bg = Theme::getInstance()->bg_dark->background;
++    painter.fill_rectangle(r, bg);
++    painter.draw_string(r.location(), font::fixed_8x16, Color{mr_glass::scene.highlight()}, bg,
++                        std::string_view{text}.substr(0, r.width() / 8));
++}
++
++void SystemStatusView::show_pack_title() {
++    // Preserve About and status actions. The stock logo must not cover the skin.
++    const int room = status_icons.parent_rect().left() - 2;
++    const int chars = room > 120 ? 15 : room > 0 ? room / 8 : 0;
++    button_title.set_bitmap(nullptr);
++    title.set_parent_rect({2, 0, chars * 8, 16});
++    title.set(std::string_view{mr_glass::home_label[0] ? mr_glass::home_label : "MR GLASS"}.substr(0, chars));
++}
++
+ void SystemStatusView::set_title(const std::string new_value) {
++    if (nav_.is_top()) {
++        show_pack_title();
++        return;
++    }
++    button_title.set_bitmap(&bitmap_titlebar_image);
++    title.set_parent_rect({20, 0, 14 * 8, 16});
+     if (new_value.empty()) {
+         title.set(default_title);
+     } else {
+@@ -715,7 +746,27 @@
+     set_dirty();
+ }
+ 
++void InformationView::BuildLabel::paint(Painter& painter) {
++    // The full version fits in 65 px. Keep the original clock, search and error display.
++    if (text == "FLASH ERR") {
++        Text::paint(painter);
++        return;
++    }
++    const auto r = screen_rect();
++    const auto bg = style().background;
++    painter.fill_rectangle(r, bg);
++    const auto fg = !GCC_VERSION_MISMATCH && mr_glass::scene.active()
++                        ? Color{mr_glass::scene.highlight()} : style().foreground;
++    painter.draw_string({r.left(), r.top() + 4}, font::fixed_5x8, fg, bg,
++                        std::string_view{text}.substr(0, r.width() / 5));
++}
++
+ void InformationView::refresh() {
++#if !GCC_VERSION_MISMATCH
++    // Keep the search icon, full clock, flash and compiler warnings intact.
++    if (nav_.is_top() && version.get() != "FLASH ERR")
++        version.set(VERSION_STRING);
++#endif
+     ltime.set_hide_clock(pmem::hide_clock());
+     ltime.set_seconds_enabled(true);
+     ltime.set_date_enabled(pmem::clock_with_date());
+@@ -812,6 +863,9 @@
+ }
+ 
+ void NavigationView::free_view() {
++    mr_glass::rain.forget();
++    mr_glass::scene.reset();
++    mr_glass::owner = nullptr;
+     // The focus_manager holds a raw pointer to the currently focused Widget.
+     // It then tries to call blur() on that instance when the focus is changed.
+     // This causes crashes if focused_widget has been deleted (as is the case
+@@ -825,6 +879,7 @@
+     const auto& top = view_stack.back();
+     auto top_view = top.view.get();
+ 
++    mr_glass::activate(top_view, is_top());
+     add_child(top_view);
+     auto newSize = (is_top()) ? Size{size().width(), size().height() - 16} : size();  // if top(), then there is the info bar at the bottom, so leave space for it
+     top_view->set_parent_rect({{0, 0}, newSize});
+@@ -956,6 +1011,7 @@
+     }
+     add_apps(nav_, *this, RX);
+     add_external_items(nav_, app_location_t::RX, *this, return_icon ? 1 : 0);
++    mr_glass_menu(2);
+ }
+ 
+ /* TransmittersMenuView **************************************************/
+@@ -970,6 +1026,7 @@
+     }
+     add_apps(nav_, *this, TX);
+     add_external_items(nav_, app_location_t::TX, *this, return_icon ? 1 : 0);
++    mr_glass_menu(5);
+ }
+ 
+ /* TransceiversMenuView **************************************************/
+@@ -985,6 +1042,7 @@
+     add_apps(nav_, *this, TRX);
+     add_external_items(nav_, app_location_t::TRX, *this, return_icon ? 1 : 0, false);  // this folder doesn't have external apps, so don't show error for it.
+     // NB: when has external app someday, uncomment this.
++    mr_glass_menu(6);
+ }
+ 
+ /* UtilitiesMenuView *****************************************************/
+@@ -1001,6 +1059,7 @@
+     }
+     add_apps(nav_, *this, UTILITIES);
+     add_external_items(nav_, app_location_t::UTILITIES, *this, return_icon ? 1 : 0);
++    mr_glass_menu(3);
+ }
+ 
+ /* GamesMenuView ********************************************************/
+@@ -1017,6 +1076,7 @@
+     }
+     add_apps(nav_, *this, GAMES);
+     add_external_items(nav_, app_location_t::GAMES, *this, return_icon ? 1 : 0);
++    mr_glass_menu(7);
+ }
+ 
+ /* AppSearchResultsView *************************************************/
+@@ -1043,6 +1103,7 @@
+                   }},
+                  true);
+     }
++    mr_glass_menu(8);
+ }
+ 
+ /* SystemMenuView ********************************************************/
+@@ -1074,6 +1135,7 @@
+     add_apps(nav_, *this, HOME);
+     add_external_items(nav_, app_location_t::HOME, *this, 0);
+     add_item({"HackRF", Theme::getInstance()->fg_cyan->foreground, &bitmap_icon_hackrf, [this]() { hackrf_mode(nav_); }});
++    mr_glass_menu(1);
+ }
+ 
+ /* SystemView ************************************************************/
+@@ -1130,6 +1192,7 @@
+     }
+     status_view.set_back_enabled(false);
+     status_view.set_title_image_enabled(true);
++    status_view.show_pack_title();
+     status_view.set_dirty();
+ }
+ 
+@@ -1172,7 +1235,42 @@
+     }
+ }
+ 
++namespace {
++struct PackBoot {
++    SplashScreenView* owner = nullptr;
++    mr_glass::Header header{};
++    systime_t started{};
++    systime_t last{};
++    bool done = false;
++};
++PackBoot boot_skin;
++}
++SplashScreenView::~SplashScreenView() {
++    if (boot_skin.owner == this) boot_skin.owner = nullptr;
++}
++
+ void SystemView::paint_overlay() {
++    // Grid on_show() runs after the status strip's first paint. Re-tint it
++    // once when the active pack changes, without adding an animation timer.
++    static uint16_t previous_accent = 0;
++    const uint16_t current_accent = mr_glass::scene.active() ? mr_glass::scene.highlight() : 0;
++    if (previous_accent != current_accent) {
++        previous_accent = current_accent;
++        status_view.set_dirty();
++        if (navigation_view.is_top()) info_view.set_dirty();
++    }
++    static systime_t last_focus = 0;
++    if (mr_glass::scene.raining && !overlay_active && notification_view.children().empty() &&
++        static_cast<systime_t>(chTimeNow() - last_focus) >= CH_FREQUENCY / 8) {
++        last_focus = chTimeNow();
++        mr_glass::rain.tick();
++    }
++    // Reuse the existing UI frame hook. Do not block dispatch or take another frame handler.
++    if (boot_skin.owner && !boot_skin.done && boot_skin.owner->drawn() &&
++        static_cast<systime_t>(chTimeNow() - boot_skin.last) >= CH_FREQUENCY / 20) {
++        boot_skin.last = chTimeNow();
++        boot_skin.owner->set_dirty();
++    }
+     // Static variable to store the timestamp of the last update
+     static systime_t last_update_time = 0;
+ 
+@@ -1253,7 +1351,30 @@
+     }
+ }
+ 
+-void SplashScreenView::paint(Painter&) {
++void SplashScreenView::paint(Painter& painter) {
++    if (boot_skin.owner != this) {
++        boot_skin = PackBoot{};
++        boot_skin.owner = this;
++        File f;
++        boot_skin.done = !mr_glass::begin(f, boot_skin.header) || !boot_skin.header.steps;
++        boot_skin.started = boot_skin.last = chTimeNow();
++    }
++    if (!boot_skin.done) {
++        auto& h = boot_skin.header;
++        uint32_t ms = static_cast<systime_t>(chTimeNow() - boot_skin.started) * 1000U / CH_FREQUENCY;
++        const auto i = ms / h.duration;
++        if (i < h.steps) {
++            const auto a = h.colors[i];
++            const auto b = h.colors[(i + 1 < h.steps) ? i + 1 : i];
++            const int t = h.fade ? ms % h.duration : 0;
++            auto mix = [&](int k) -> uint8_t {
++                return (a[k] * (h.duration - t) + b[k] * t) / h.duration;
++            };
++            painter.fill_rectangle(screen_rect(), Color{mix(0), mix(1), mix(2)});
++            return;
++        }
++        boot_skin.done = true;
++    }
+     set_clean();
+     // if (!bmp_view.load_bmp(splash_dot_bmp)) { //--too slow drawing, bc of the more bmp format support, and up-> down drawing
+     if (portapack::display.draw_bmp_from_sdcard_file({0, 0}, splash_dot_bmp)) return;
+@@ -1262,13 +1383,13 @@
+     std::filesystem::path path{};
+     get_random_splash_file(path);
+     if (portapack::display.draw_bmp_from_sdcard_file({0, 0}, path)) return;
+-    portapack::display.draw_bitmap({screen_width / 2 - ((bitmap_titlebar_image.size.width() * 3) / 2),
+-                                    screen_height / 2},
+-                                   bitmap_titlebar_image.size,
+-                                   bitmap_titlebar_image.data,
+-                                   Theme::getInstance()->bg_darkest->foreground,
+-                                   Theme::getInstance()->bg_darkest->background, 3);
+-    // ^ draw BMP HEX arr in firmware, note that the BMP HEX arr only cover the image part (instead of fill the screen with background, this position is located it in the center)
++    const Color ink{uint16_t{0x97fa}};
++    const Color bg{uint16_t{0x0842}};
++    const int cx = screen_width / 2, cy = screen_height / 2;
++    painter.fill_rectangle(screen_rect(), bg);
++    painter.draw_bitmap({cx - 8, cy - 30}, bitmap_icon_search, ink, bg);
++    painter.draw_string({cx - 32, cy - 6}, font::fixed_8x16, ink, bg, "MR GLASS");
++    painter.draw_string({cx - 32, cy + 16}, font::fixed_5x8, Color::white(), bg, VERSION_STRING);
+ }
+ 
+ bool SplashScreenView::on_touch(const TouchEvent event) {
+diff --git a/firmware/application/ui_navigation.hpp b/firmware/application/ui_navigation.hpp
+--- a/firmware/application/ui_navigation.hpp
++++ b/firmware/application/ui_navigation.hpp
+@@ -217,6 +217,7 @@
+     void set_back_enabled(bool new_value);
+     void set_back_hidden(bool new_value);
+     void set_title_image_enabled(bool new_value);
++    void show_pack_title();
+     void set_title(const std::string new_value);
+ 
+    private:
+@@ -237,7 +238,12 @@
+         Theme::getInstance()->bg_dark->foreground,
+         Theme::getInstance()->bg_dark->background};
+ 
+-    Text title{
++    class MenuTitle final : public Text {
++       public:
++        using Text::Text;
++        void paint(Painter& painter) override;
++    };
++    MenuTitle title{
+         {20, 0, 14 * 8, 1 * 16},
+         default_title,
+     };
+@@ -371,7 +377,12 @@
+         Theme::getInstance()->fg_light->foreground,
+         Theme::getInstance()->bg_darker->background};
+ 
+-    Text version{
++    class BuildLabel final : public Text {
++       public:
++        using Text::Text;
++        void paint(Painter& painter) override;
++    };
++    BuildLabel version{
+         {18, 0, 9 * 8, 16},  // 9 chars keeps room for the "FLASH ERR" indicator; right edge unchanged from before the icon
+         VERSION_STRING};
+ 
+@@ -382,6 +393,7 @@
+ class SplashScreenView : public View {
+    public:
+     SplashScreenView(NavigationView& nav);
++    ~SplashScreenView() override;
+     void paint(Painter&) override;
+     void focus() override;
+ 
+diff --git a/firmware/application/apps/ui_settings.cpp b/firmware/application/apps/ui_settings.cpp
+--- a/firmware/application/apps/ui_settings.cpp
++++ b/firmware/application/apps/ui_settings.cpp
+@@ -1300,6 +1300,7 @@
+     if (battery::BatteryManagement::isDetected()) add_item({"Battery", ui::Color::dark_cyan(), &bitmap_icon_batt_icon, [this]() { nav_.push<SetBatteryView>(); }});
+ 
+     add_external_items(nav_, app_location_t::SETTINGS, *this, return_icon ? 1 : 0);
++    mr_glass_menu(4);
+ }
+ 
+ } /* namespace ui */
+diff --git a/firmware/application/shell.cpp b/firmware/application/shell.cpp
+--- a/firmware/application/shell.cpp
++++ b/firmware/application/shell.cpp
+@@ -144,6 +144,7 @@
+     chprintf(chp, "Board:            %s\r\n", BOARD_NAME);
+ #endif
+ #ifdef VERSION_STRING
++    chprintf(chp, "MR GLASS:    3\r\n");
+     chprintf(chp, "Mayhem Version:   %s\r\n", VERSION_STRING);
+ #endif
+ 
+diff --git a/firmware/common/ui_widget.cpp b/firmware/common/ui_widget.cpp
+--- a/firmware/common/ui_widget.cpp
++++ b/firmware/common/ui_widget.cpp
+@@ -1374,6 +1374,42 @@
+     return color_;
+ }
+ 
++void NewButton::paint_mr_glass(Painter& p, Color icon_color, Color text_color, int side) {
++    auto r = screen_rect();
++    if (side>0 && side<=r.width()-6)
++        r=Rect{r.left()+(r.left()?r.width()-side-3:3),r.top(),side,r.height()};
++    const int w = r.width() - (side?2:4);
++    const int h = r.height() - 4;
++    if (w <= 0 || h <= 0 || r.left() < 0 || r.top() < 0 ||
++        r.right() > screen_width || r.bottom() > screen_height)
++        return;
++
++    // On Mayhem's ILI9341 driver magenta skips every unset bitmap/glyph bit.
++    constexpr Color transparent = Color::magenta();
++    const auto& normal = style().font;
++    const auto& face = text_.size() > static_cast<size_t>(w / normal.char_width())
++                           ? font::fixed_5x8
++                           : normal;
++    const auto label = std::string_view{text_}.substr(0, w / face.char_width());
++    const int th = label.empty() ? 0 : face.line_height();
++    if (th > h) return;
++
++    const int gap = th ? 4 : 0;
++    const bool icon = bitmap_ && bitmap_->data && !bitmap_->size.is_empty() &&
++                      bitmap_->size.width() <= w && bitmap_->size.height() + gap + th <= h;
++    const int ih = icon ? bitmap_->size.height() + gap : 0;
++    const int y = r.top() + (r.height() - ih - th) / 2;
++    if (icon) {
++        const int x = r.left() + (r.width() - bitmap_->size.width()) / 2;
++        p.draw_bitmap({x, y}, *bitmap_, icon_color, transparent);
++    }
++    if (!label.empty()) {
++        const int tw = static_cast<int>(label.size()) * face.char_width();
++        const int x = r.left() + (r.width() - tw) / 2;
++        p.draw_string({x, y + ih}, face, text_color, transparent, label);
++    }
++}
++
+ void NewButton::paint(Painter& painter) {
+     if (!bitmap_ && text_.empty())
+         return;
+diff --git a/firmware/common/ui_widget.hpp b/firmware/common/ui_widget.hpp
+--- a/firmware/common/ui_widget.hpp
++++ b/firmware/common/ui_widget.hpp
+@@ -532,6 +532,7 @@
+     void getAccessibilityText(std::string& result) override;
+     void getWidgetName(std::string& result) override;
+ 
++    void paint_mr_glass(Painter& p, Color icon_color, Color text_color, int side);
+     void paint(Painter& painter) override;
+ 
+    protected:
+diff --git a/firmware/application/apps/ui_debug.cpp b/firmware/application/apps/ui_debug.cpp
+--- a/firmware/application/apps/ui_debug.cpp
++++ b/firmware/application/apps/ui_debug.cpp
+@@ -3463,6 +3463,7 @@
+             {"MAX17055", Theme::getInstance()->fg_darkcyan->foreground, &bitmap_icon_peripherals_details, [this]() { nav_.push<RegistersView>("MAX17055", RegistersWidgetConfig{CT_MAX17055, 256, 16, 16}); }});
+     }
+     set_max_rows(2);  // allow wider buttons
++    mr_glass_menu(8);
+ }
+ 
+ /* DebugReboot **********************************************/
+@@ -3518,6 +3519,7 @@
+         {"SGPIO Live", ui::Theme::getInstance()->fg_yellow->foreground, &bitmap_icon_peripherals, [this]() { nav_.push<SGPIOLiveMonitorView>(); }},
+         {"RX Test", ui::Theme::getInstance()->fg_yellow->foreground, &bitmap_icon_peripherals, [this]() { nav_.push<RadioRxTestView>(); }},
+     });
++    mr_glass_menu(8);
+ }
+ #endif
+ 
+@@ -3548,6 +3550,7 @@
+     for (auto const& gridItem : ExternalItemsMenuLoader::load_external_items(app_location_t::DEBUG, nav_)) {
+         add_item(gridItem);
+     };
++    mr_glass_menu(8);
+ }
+ 
+ /* DebugMemoryDumpView *********************************************************/
+diff --git a/firmware/application/ui/mr_glass.hpp b/firmware/application/ui/mr_glass.hpp
+new file mode 100644
+--- /dev/null
++++ b/firmware/application/ui/mr_glass.hpp
+@@ -0,0 +1,253 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// MR GLASS capability 3, Mayhem application UI thread only.
++#pragma once
++#include "file.hpp"
++#include "ui_widget.hpp"
++#include "portapack.hpp"
++#include <cstring>
++#include <memory>
++
++namespace ui::mr_glass {
++constexpr auto path = u"/MRGLS.BIN";
++constexpr uint32_t wallpaper_size = 240u * 304 * 2;
++constexpr uint32_t footer_size = 36;
++struct Header {
++    char magic[8];
++    uint8_t columns, steps, fade, count;
++    uint16_t duration, footer;
++    uint8_t colors[8][3];
++    uint32_t size;
++    uint32_t wallpaper;
++    char caption[16];
++};
++struct Entry {
++    uint8_t menu, w, h, motion;
++    uint32_t start;
++    char name[24];
++};
++static_assert(sizeof(Header) == 64 && sizeof(Entry) == 32 && sizeof(Color) == 2);
++inline bool read_bytes(File& f, void* dest, uint32_t count) {
++    auto result = f.read(dest, count);
++    return !result.is_error() && result.value() == count;
++}
++inline bool begin(File& f, Header& h) {
++    if (screen_width != 240 || screen_height != 320 || f.open(path).is_valid()) return false;
++    return read_bytes(f, &h, sizeof(h)) && std::memcmp(h.magic, "MRGLS01", 8) == 0 &&
++           (h.columns == 2 || h.columns == 3) && h.count <= 62 && h.steps <= 8 &&
++           h.duration >= 450 && h.duration <= 1600 && h.size >= 2048 &&
++           h.size <= 3 * 1024 * 1024 && h.size == f.size() &&
++           h.footer <= 1 && (!h.footer || h.wallpaper) &&
++           (!h.wallpaper || (h.wallpaper >= 2048 && h.wallpaper <= h.size &&
++                             h.size - h.wallpaper == wallpaper_size + h.footer * footer_size));
++}
++inline unsigned home_columns = 2;
++struct Index {
++    Header h{};
++    Entry entries[62]{};
++    bool load() {
++        File f;
++        if (!begin(f, h) || !read_bytes(f, entries, sizeof(entries))) return false;
++        uint32_t pos = 2048;
++        for (int i = 0; i < h.count; ++i) {
++            auto& e = entries[i];
++            if (e.name[23] || e.motion > 1 || e.start != pos || e.menu < 1 || e.menu > 6 ||
++                (e.w != 80 && e.w != 120) || (e.h != 48 && e.h != 72)) return false;
++            pos += 4u * e.w * e.h;
++        }
++        return pos == (h.wallpaper ? h.wallpaper : h.size);
++    }
++    const Entry* find(uint8_t menu, const std::string& label) const {
++        for (int i = 0; i < h.count; ++i)
++            if (entries[i].menu == menu && label == entries[i].name) return &entries[i];
++        return nullptr;
++    }
++};
++// Only the outermost active view owns a background. Child repaints, the
++// navigation container and custom painters never read this bitmap.
++inline const Widget* owner = nullptr;
++
++inline char home_label[16]{};
++inline char home_tagline[9]{};
++inline bool printable(const char* text, size_t length) {
++    for (size_t i = 0; i < length; ++i) {
++        if (!text[i]) return true;
++        if (text[i] < ' ' || text[i] > '~') return false;
++    }
++    return false;
++}
++inline void activate(const Widget* view, bool home) {
++    owner = view;
++    if (!home) return;
++
++    home_columns = 2;
++    home_label[0] = 0;
++    home_tagline[0] = 0;
++    auto index = std::make_unique<Index>();
++    if (!index->load()) return;
++    const auto& h = index->h;
++    home_columns = h.columns;
++
++    if (!h.caption[15] && printable(h.caption, sizeof(h.caption)))
++        std::memcpy(home_label, h.caption, sizeof(home_label));
++    if (h.footer) {
++        File f;
++        char text[footer_size];
++        if (!f.open(path).is_valid() && f.size() == h.size && !f.seek(h.size - footer_size).is_error() &&
++            read_bytes(f, text, footer_size) && printable(text, footer_size))
++            std::memcpy(home_tagline, text, sizeof(home_tagline) - 1);
++    }
++}
++// Keep the LCD buffer to 480 bytes. Reopen on each full view paint so
++// navigating into an SD utility never leaves an open file behind.
++inline bool blit(File& f, uint32_t pos, const Rect& r) {
++    const int w = r.width(), h = r.height(), rows = w == 240 ? 1 : 2;
++    if (f.seek(pos).is_error()) return false;
++    Color lines[240];
++    for (int y = 0; y < h; y += rows) {
++        if (!read_bytes(f, lines, 2 * w * rows)) return false;
++        portapack::display.draw_pixels({r.left(), r.top()+y, w, rows}, lines, w*rows);
++    }
++    return true;
++}
++// SPDX-License-Identifier: GPL-3.0-or-later
++// The active grid is explicitly registered by an opt-in Mayhem menu.
++// The base View and all app painters stay unchanged.
++struct Surface {
++    uint8_t columns, side;
++    uint16_t text, icon, selected, accent;
++    uint8_t reserved[6];
++};
++static_assert(sizeof(Surface)==16);
++constexpr uint32_t plane=240*288*2;
++constexpr uint32_t stride=3*plane;
++constexpr uint32_t scene_size=128+6*stride;
++struct Scene {
++    Widget* grid{};
++    uint32_t base{},id{};
++    uint8_t slot{};
++    Surface style{};
++    bool raining{};
++    uint16_t home_accent{0x8efb};
++    bool active() const {return grid && grid==owner;}
++    // Lift the accent towards white so dark user colours remain readable on black.
++    uint16_t highlight() const {
++        const uint16_t c=base?style.accent:home_accent;
++        const unsigned r=(c>>11), g=(c>>5)&63U, b=c&31U;
++        return static_cast<uint16_t>(((16+r/2)<<11)|((32+g/2)<<5)|(16+b/2));
++    }
++    void reset(){*this=Scene{};}
++    bool open(File& f) const {
++        if (!base || slot>6) return false;
++        char16_t file[]=u"/MRGLASS/00.MGU";
++        file[10]+=slot;
++        struct { char magic[8]; uint32_t id; uint8_t slot,pad[3]; } header{};
++        return !f.open(file).is_valid() && f.size()==scene_size &&
++            read_bytes(f,&header,16) && !std::memcmp(header.magic,"MGCARD01",8) &&
++            header.id==id && header.slot==slot;
++    }
++    void set(Widget* view,const Index& index,uint8_t menu) {
++        if (view!=owner) return;
++        reset();
++        if (menu<1 || menu>7 || index.h.count!=57) return;
++        grid=view;
++        if (index.h.steps>0 && index.h.steps<=8) {
++            const auto* c=index.h.colors[index.h.steps-1];
++            home_accent=static_cast<uint16_t>(((c[0]>>3)<<11)|((c[1]>>2)<<5)|(c[2]>>3));
++        }
++        // The last entry is unused by the legacy exporter. No path is supplied by a pack.
++        const auto* tag=reinterpret_cast<const uint8_t*>(&index.entries[61]);
++        if(std::memcmp(tag,"MGU1",4) || tag[4]>6) return;
++        slot=tag[4];
++        raining=(tag[5] & (1u<<(menu-1)))!=0;
++        std::memcpy(&id,tag+8,4);
++        if(menu==1) {raining=raining && index.h.columns==2;return;}
++        const uint32_t i=menu-2;
++        base=128+i*stride;
++        File f;
++        if(!open(f) || f.seek(16+16*i).is_error() || !read_bytes(f,&style,sizeof style) ||
++           style.columns!=((menu==3||menu==4||menu==7)?2:3) ||
++           (style.side&&(style.columns!=2||style.side<62||style.side>110))) {
++            base=0;style={};
++        }
++        raining=raining && style.side>=62 && style.side<=96;
++    }
++    bool background(const Widget* w) const {
++        if (!base || w!=grid || grid!=owner) return false;
++        File f;
++        return open(f)&&blit(f,base,{0,16,240,288});
++    }
++};
++inline Scene scene{};
++// Save only the small on-screen rectangles behind falling digits.
++// Animation belongs to this grid, ceases on navigation and never runs in app views.
++struct Rain {
++    struct Drop {
++        std::array<ColorRGB888,40> saved{};
++        uint16_t y{};
++    };
++    Drop drops[4]{};
++    uint8_t phase{};
++    void forget(){for(auto& d:drops)d.y=0;}
++    void tick() {
++        if (!scene.raining || !scene.grid || scene.grid!=owner ||
++            !scene.grid->drawn() || scene.grid->hidden()) {forget();return;}
++        constexpr uint8_t zero[]={14,17,17,17,17,17,14,0};
++        constexpr uint8_t one[]={4,6,4,4,4,4,14,0};
++        for(unsigned i=0;i<4;++i){
++            auto& d=drops[i];
++            const int x=106+8*i;
++            if(d.y){
++                Color colors[40];
++                for(unsigned j=0;j<40;++j){
++                    const auto& c=d.saved[j];
++                    colors[j]=Color{c.r,c.g,c.b};
++                }
++                portapack::display.draw_pixels({x,d.y,5,8},colors,40);
++            }
++            d.y=16+(phase*(3+i)+i*59)%280;
++            portapack::display.read_pixels({x,d.y,5,8},d.saved);
++            const auto* bits=((phase/6+i)&1)?one:zero;
++            for(int row=0;row<8;row++) for(int col=0;col<5;col++)
++                if(bits[row]&(1<<col))
++                    portapack::display.draw_pixel({x+col,d.y+row},Color{uint16_t(i&1?0x7ffa:0x364d)});
++        }
++        ++phase;
++    }
++};
++inline Rain rain{};
++class Tile final : public NewButton {
++   public:
++    uint32_t start{0};
++    bool native{false};
++    void paint(Painter& p) override {
++        const auto r=screen_rect();
++        const int w=r.width(),h=r.height();
++        const bool selected=has_focus()||highlighted();
++        if(parent()!=owner||r.top()<16||r.left()<0||r.right()>240||r.bottom()>304||
++           (w!=80&&w!=120)||(h!=48&&h!=72)) {NewButton::paint(p);return;}
++        const auto pos=start+(selected?2*w*h:0);
++        if(start&&!native){
++            File f;
++            if(!f.open(path).is_valid()&&f.size()>=pos+2u*w*h&&blit(f,pos,r)) return;
++        }
++        if(native && scene.grid==owner){
++            const auto& s=scene.style;
++            if(scene.base && h==48 && s.columns*w==240 && r.left()%w==0 && (r.top()-16)%48==0){
++                const int slot=(r.top()-16)/48*s.columns+r.left()/w;
++                const auto offset=scene.base+plane+slot*4*w*h+(selected?2*w*h:0);
++                File f;
++                if(scene.open(f)&&blit(f,offset,r)){
++                    paint_mr_glass(p,Color{selected?s.selected:s.icon},Color{selected?s.selected:s.text},s.side);
++                    return;
++                }
++            }
++            // Legacy data or missing companion. Always keep native actions and labels usable.
++            p.fill_rectangle(r,Color{uint16_t(selected?0x1b54:0x1084)});
++            p.draw_rectangle(r,Color{uint16_t(selected?0x9fff:0x2968)});
++            paint_mr_glass(p,Color::white(),Color::white(),0);
++            return;
++        }
++        NewButton::paint(p);
++    }
++};
++} // namespace ui::mr_glass

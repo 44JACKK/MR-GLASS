@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // 16x16 Mayhem menu metadata, H4M reference inventory. No app code.
 // Source and notices in README.md. Installations can differ.
+// bitmap_icon_search_data in Mayhem v3.0.0 firmware/application/bitmap.hpp
+const searchMask='f801fc030e07070e030c0b0c0b0c130c070e0e07fc1ff83d007c00f800f00060';
 const menuExtras={
  "Transmit": {
   "POCSG TX": [
@@ -437,8 +439,8 @@ const menuExtras={
    "00000000000000000000fe7f02400240725c725c0240fe7f0000000000000000",
    -1
   ],
-  "MR GLASS": [
-   "f000fc030606330c130c030c030c0606fc03f007000e001c0038007000600000",
+  "MR.GLASS": [
+   "e001f003f807f807fe1f780e501170156411cc0e1e163f273e4f7c8f7e1f7f3f",
    -1
   ]
  },

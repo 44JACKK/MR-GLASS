@@ -1,7 +1,7 @@
 // Run with Node 22+ and @napi-rs/canvas in the test environment.
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
 const {createCanvas,Path2D}=require('@napi-rs/canvas');
-const env={assert,atob,selectorBytes:fs.readFileSync("mrglass.ppmp"),extendedBytes:fs.readFileSync("build/extended.ppmp"),TextDecoder,TextEncoder,console,structuredClone,Blob,setTimeout:(f,t)=>t===1?queueMicrotask(f):setTimeout(f,t),clearTimeout,Path2D,window:{addEventListener(){}},navigator:{},document:{getElementById:()=>({}),createElement:()=>createCanvas(240,304)},output:(name,data)=>{if(process.argv[2])fs.writeFileSync(process.argv[2]+'/'+name,data)}};
+const env={assert,atob,selectorBytes:fs.readFileSync("mrglass.ppmp"),extendedBytes:fs.readFileSync("build/extended.ppmp"),legacyBytes:fs.readFileSync("build/legacy.ppmp"),TextDecoder,TextEncoder,console,structuredClone,Blob,setTimeout:(f,t)=>t===1?queueMicrotask(f):setTimeout(f,t),clearTimeout,Path2D,window:{addEventListener(){}},navigator:{},document:{getElementById:()=>({}),createElement:()=>createCanvas(240,304)},output:(name,data)=>{if(process.argv[2])fs.writeFileSync(process.argv[2]+'/'+name,data)}};
 vm.createContext(env);
 for(let f of ['hacker-art','retro-art','extras-art','motion','art','editions','edition-icons','edition-boot','menu-icons','render','scene','selector','pack','device','mirror'])vm.runInContext(fs.readFileSync(f+'.js','utf8'),env,{filename:f});
 vm.runInContext(`(async()=>{
@@ -71,7 +71,18 @@ S=preset();const original=skinBin();const local=preset(10);
 let splashData=bmp(),menuData=skinBin();
 output("01.MGS",slotData());
 output("extended.zip",new Uint8Array(await bundle(1,true).arrayBuffer()));
-output("06.MGS",slotFiles(6)[slotName(6)]);
+const six=slotFiles(6);
+output("06.MGS",six[slotName(6)]);output("06.MGU",six[sceneName(6)]);
+const direct=new Uint8Array(await activeBundle().arrayBuffer());
+const directory=new TextDecoder('latin1').decode(direct);
+for(const file of ['MRGLASS/00.MGU','MRGLS.BIN','splash.bmp'])assert(directory.includes(file));
+for(const file of ['.ppfw.tar','APPS/mrglass.ppmp','skin.mrglass'])assert(!directory.includes(file));
+output("active.zip",direct);
+const v1=deviceIdentity('Mayhem Version:    MRGLS.V1.BETA\\r\\nMR GLASS:    3\\r\\n');
+assert(v1.full&&v1.scenes&&v1.label==='MR GLASS V1 Beta');
+assert(!deviceIdentity('Mayhem Version: v3.0.0').full);
+assert(!deviceIdentity('Mayhem Version: v3.0.0\\nMR GLASS: 30').full);
+assert.throws(()=>deviceIdentity('MR GLASS: 3'));
 output('kit.zip',new Uint8Array(await bundle().arrayBuffer()));output('splash.bmp',splashData);output('MRGLS.BIN',menuData);
 output('Solar-Drift.mrglass',project());
 let serial=new SerialCard(),store={},name='',pos=0,pending=0,replies=new Uint8Array();
@@ -95,8 +106,12 @@ serial.writer={write:async data=>{
  }
  answer('ok\\r\\nch> ')
 }};
-const image=selectorImage(),pkg=slotData();
-assert(equal(selectorImage(true),extendedBytes));assert(!equal(image,extendedBytes));assert(equal(image,selectorBytes));assert(image.length<65536);assert.equal(image.length%4,0);
+const activeSlot=slotFiles(2,true)[slotName(2)].slice(15424,-218934);
+ const sampleCard={read:async()=>activeSlot};
+ await assert.rejects(()=>checkSlot(sampleCard,{[sceneName(2)]:true}),/active menu/);
+ await checkSlot(sampleCard,{[sceneName(1)]:true});
+ const image=selectorImage(),pkg=slotData();
+assert(equal(selectorImage(true),extendedBytes));assert(equal(image,extendedBytes));assert(equal(selectorImage(false),legacyBytes));assert(!equal(image,legacyBytes));assert(equal(image,selectorBytes));assert(image.length<65536);assert.equal(image.length%4,0);
 const imageView=new DataView(image.buffer);
 assert.equal(imageView.getUint32(0,true),4);assert.equal(imageView.getUint32(56,true),0);
 for(let i=60;i<96;i+=4){
@@ -110,8 +125,8 @@ const files={[slotName(3)]:pkg,[appFile]:image};let before;
 await transfer(serial,files,async b=>before=b);
 assert(equal(store['/'+appFile],image));assert(equal(store['/'+slotName(3)],pkg));
 await assert.rejects(()=>transfer(serial,{[appFile]:bytes('untrusted')}),/built-in/);
-await transfer(serial,{[appFile]:selectorImage(true)});
-assert(equal(store['/'+appFile],extendedBytes));
+await transfer(serial,{[appFile]:selectorImage(false)});
+assert(equal(store['/'+appFile],legacyBytes));
 await transfer(serial,{[appFile]:image});
 assert(equal(store['/'+appFile],image));
 await transfer(serial,before.old);

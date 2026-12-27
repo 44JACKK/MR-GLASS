@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The personal shelf is optional. Source distributions contain no third-party artwork.
 const personal=[];
-let shelf='Hacker',localStyle=false,automaticInk=true,editorInk='#7cdece',artRequest=0;
+let shelf='Personal',localStyle=false,automaticInk=true,editorInk='#7cdece',artRequest=0;
 const pictures=new Map();
 const motionPointer={x:120,y:144,then:-10000};
 let motionId=0,lastDraw=0,deviceFx=false,lastBackdrop=null;
@@ -115,7 +115,7 @@ $('library').onclick=e=>{if(e.target.dataset.shelf){shelf=e.target.dataset.shelf
 $('sources').onclick=()=>{
  modal('Wallpaper sources','<p>Choose a wallpaper for personal use, then open Artwork to upload it. Keep private wallpapers out of shared packs.</p>'+
  [['Naruto · Official wallpapers','https://naruto-official.com/en/special/wallpaper'],['Scarface · Universal','https://www.universalpicturesathome.com/movies/scarface-1983'],['Pokémon · Pokédex','https://www.pokemon.com/us/pokedex/pikachu'],['Hacker photos · Unsplash','https://unsplash.com/s/photos/hacker']].map(([t,u])=>'<a class="source" rel="noopener noreferrer" target="_blank" href="'+u+'">'+t+' ↗</a>').join('')+'<button id="addImage">Open a local image</button>');
- $('addImage').onclick=()=>{$('dialog').close();if(view==='Console')setView('Menu');section='Artwork';inspector();upload('wall')}
+ $('addImage').onclick=()=>{$('dialog').close();addArtwork()}
 };
 let cuesOn=false;
 function packLabel(b,family,name){
@@ -163,7 +163,7 @@ function editionControls(L,{select,range,text,color,row,btn,sub}){
  layout+select('Typography','font',editionFonts)+
  '<div class="palette">'+[['Focus','accent'],['Panel','panel'],['Labels','ink'],['Trim','trim']].map(([t,k])=>'<label><input type="color" data-key="'+k+'" aria-label="'+t+'" value="'+L[k]+'">'+t+'</label>').join('')+'</div>'+
  range('Panel opacity','glass')+
- '<div class="minihead">Identity</div>'+text('Home title','caption')+text('Tagline','subtitle',S.subtitle,35)+
+ '<div class="minihead">Identity</div>'+text('Home title','caption')+text('Boot tagline','subtitle',S.subtitle,35)+
  '<div id="deviceText" class="hint"></div>'+
  '<div class="minihead">Feedback</div>'+select('Moving tiles','tileMotion',['Off','Float','Slide','Pulse'])+select('Sound','cue',cueProfiles)+row('Editor audio','<button id="sampleCue" class="listen">Test cue</button><input id="audioOn" aria-label="Editor audio" type="checkbox" '+(cuesOn?'checked':'')+'>')+
  '<p class="hint">Sound plays in the editor only. Use Artwork for motion and Boot for the startup screen.</p>'+

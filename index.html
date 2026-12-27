@@ -1,16 +1,38 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MR GLASS · PortaPack skins</title>
-<link rel="stylesheet" href="style.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MR GLASS · H4M skin designer</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
 <body>
-<header><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><circle cx="14" cy="14" r="10.7"/><path d="M22 22l10 10M9 14a5 5 0 0 1 5-5" /></svg><span>MR GLASS</span></div>
+<header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 80 80" aria-hidden="true">
+ <g fill="#0b1221">
+  <circle cx="38" cy="40" r="36" fill="#7cead3"/>
+  <path d="M14 22 22 7Q24 3 30 5L40 8 46 7Q50 7 51 12L54 23 38 27Z"/>
+  <path d="m19 16 33 1 1 6-37-2z" fill="#7cead3"/>
+  <path d="M3 23Q4 17 37 20T65 28Q60 33 33 30T3 23"/>
+  <path d="M17 25 48 28 46 35 50 42 45 43 42 54 25 53 21 44 17 41Z"/>
+  <path d="m20 30 15 2-4 4-7-2z" fill="#7cead3"/>
+  <path d="M20 41 7 37 14 53 8 58Q19 76 38 76T68 62L52 54 56 39 39 48Z"/>
+  <path d="m14 43 21 10 5 18-11-13 2-3zM42 54l9-9-7 15-2 8z" fill="#7cead3"/>
+  <g stroke-linecap="round">
+   <path d="m59 47 15 24" fill="none" stroke="#0b1221" stroke-width="10"/>
+   <path d="m59 47 15 24" fill="none" stroke="#efffff" stroke-width="5"/>
+   <circle cx="51" cy="36" r="17" stroke="#0b1221" stroke-width="3" fill="#f1ffff"/>
+   <circle cx="51" cy="36" r="12"/>
+   <path d="M42 36Q49 29 60 35L53 40 46 40Z" fill="#7cead3"/>
+   <circle cx="51" cy="36" r="3"/>
+   <path d="M43 30Q46 26 52 26" fill="none" stroke="#f1ffff" stroke-width="2"/>
+   <path d="M51 62 61 56Q63 50 67 54L74 63Q75 67 69 69L58 73Z" stroke="#0b1221" stroke-width="3"/>
+   <path d="m57 60 7-5m-4 9 7-5m-4 9 7-5" fill="none" stroke="#7cead3" stroke-width="2.5"/>
+  </g>
+ </g>
+</svg><div><span>MR GLASS</span><small>V1 BETA &nbsp; / &nbsp; STUDIO</small></div></div>
 <div id="title"><input id="name" maxlength="45" aria-label="Skin name"><span id="status">Local draft</span></div>
-<div class="tintControl"><label for="tint">Studio</label><input type="color" id="tint" aria-label="Editor colour"><label><input id="match" type="checkbox"> Match skin</label></div><nav><button id="import" title="Open skin file">Open</button><button id="export">Export</button><button class="cta" id="connect">Connect H4M</button></nav></header>
+<div class="tintControl"><label for="tint">Studio</label><input type="color" id="tint" aria-label="Editor colour"><label><input id="match" type="checkbox"> Match skin</label></div><nav><button id="firmware" title="Install MR GLASS or return to stock Mayhem">Firmware</button><button id="import" title="Open skin file">Open</button><button id="export">Export</button><button class="cta" id="connect">Connect H4M</button></nav></header>
 <main>
-<aside class="left"><div class="heading"><h2>Personal Packs</h2><button id="shuffle" title="New colour and artwork combination">Shuffle</button></div>
-<div class="scopeBar"><select id="scope" aria-label="Skin scope"><option value="all">All screens</option><option value="one">Home only</option></select><button id="same" hidden>Unify all</button></div><small id="scopeInfo"></small><div class="seg" id="library"><button data-shelf="Starter">Starter</button><button data-shelf="Hacker">Hacker</button><button data-shelf="Retro">Retro</button><button data-shelf="Culture">Culture</button><button data-shelf="Classic">Classic</button></div>
-<input type="search" id="findEdition" aria-label="Find an edition" placeholder="Find an edition"><div id="gallery"></div><button id="sources">Get more wallpapers ↗</button><div class="heading"><h2>My packs</h2><button id="save">+ Save copy</button></div>
+<aside class="left"><div class="heading"><h2>Skins</h2><button id="shuffle" title="New colour and artwork combination">Shuffle</button></div>
+<div class="scopeBar"><select id="scope" aria-label="Skin scope"><option value="all">All screens</option><option value="one">Home only</option></select><button id="same" hidden>Unify all</button></div><small id="scopeInfo"></small><div class="seg" id="library"><button data-shelf="Starter">Starter</button><button data-shelf="Personal">Personal</button><button data-shelf="Hacker">Hacker</button><button data-shelf="Retro">Retro</button><button data-shelf="Culture">Culture</button><button data-shelf="Classic">Classic</button></div>
+<input type="search" id="findEdition" aria-label="Find an edition" placeholder="Search skins"><button id="imageShortcut" class="border"><svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="16" height="16" rx="2"/><path d="m1 14 5-5 4 4 3-3 4 4"/><circle cx="12.5" cy="5.5" r="1.5"/></svg>Add your own image</button><div id="gallery"></div><button id="sources">Get more wallpapers ↗</button><div class="heading"><h2>My packs</h2><button id="save">+ Save copy</button></div>
 <div id="mine"></div>
-<button class="border" id="open2">Import a Personal Pack</button>
+<button class="border" id="open2">Open a saved design</button>
 </aside>
 <section class="workspace">
 <div class="tools"><div class="pair"><button id="undo" title="Undo (Ctrl Z)">↶</button><button id="redo" title="Redo">↷</button></div><div class="tabs" id="tabs"><button data-view="Console">Console</button><button data-view="Menu">Design</button><button data-view="Boot">Boot</button></div><button id="zoom" title="Toggle actual size">1×</button></div>
@@ -22,9 +44,9 @@
 <input id="divider" type="range" aria-label="Original screen width" min="0" max="240" value="120" hidden>
 </div>
 <div id="transport"></div>
-<div class="bottom"><span id="spec">240 × 320 · RGB565</span><button id="help">Device support ↗</button></div>
+<div class="bottom"><span id="spec">240 × 320 · RGB565</span><button id="help">How to use</button></div>
 </section>
-<aside class="right"><div class="seg" id="sections"><button data-section="Apps">Apps</button><button data-section="Layout">Layout</button><button data-section="Artwork">Artwork</button></div><div id="inspector"></div><div id="applyBar"><button id="apply" class="cta">Copy to H4M</button><small id="state">Local editor · SD card only</small></div></aside>
+<aside class="right"><div class="seg" id="sections"><button data-section="Apps">Apps</button><button data-section="Layout">Layout</button><button data-section="Artwork">Artwork</button></div><div id="inspector"></div><div id="applyBar"><button id="apply" class="cta">Send skin to H4M</button><small id="state">H4M + HackRF Pro</small></div></aside>
 </main>
 <input id="file" type="file" hidden><dialog id="dialog"><form method="dialog"><button aria-label="Close dialog">×</button></form><div id="content"></div></dialog>
 <div id="notice" role="status"></div>

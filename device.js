@@ -5,7 +5,15 @@ function validPath(p){if(![splash,pack,appFile,...[1,2,3,4,5,6].map(slotName),..
 function ensure(ok,reason='Unexpected reply from Mayhem'){if(!ok)throw Error(reason)}
 function equal(a,b){return a===b||!!(a&&b&&a.length===b.length&&a.every((v,i)=>v===b[i]))}
 const decoder=new TextDecoder('latin1');
-const knownSelector=a=>equal(a,selectorImage())||equal(a,selectorImage(true));
+const hasSelector=()=>typeof selectorImage==='function';
+const knownSelector=a=>hasSelector()&&(equal(a,selectorImage(false))||equal(a,selectorImage(true)));
+function deviceIdentity(info){
+ const version=info.match(/^Mayhem Version:[ \t]*([^\r\n]+)/m)?.[1].trim().slice(0,60);
+ ensure(version,'Mayhem did not report a version. Return to Home and reconnect.');
+ const support=info.match(/^MR GLASS:[ \t]*([23])[ \t]*\r?$/m)?.[1];
+ const scenes=support==='3';
+ return {label:scenes&&version==='MRGLS.V1.BETA'?'MR GLASS V1 Beta':(support?'':'Mayhem ')+version,full:!!support,scenes}
+}
 class SerialCard{
  async connect(){
  this.port=await navigator.serial.requestPort({filters:[{usbVendorId:0x1d50,usbProductId:0x6018}]});
@@ -13,9 +21,8 @@ class SerialCard{
  this.writer=this.port.writable.getWriter();this.reader=this.port.readable.getReader();
  this.buf=new Uint8Array();await this.writer.write(bytes('\r'));await this.until('ch> ');
  const info=await this.command('info');
- const ver=info.match(/Mayhem Version:\s*([^\r\n]+)/);
- ensure(ver,'No Mayhem version reported. Open Mayhem on the H4M.');
- this.label='Mayhem '+ver[1].trim().slice(0,60);this.full=/MR GLASS:\s*[23]\b/.test(info);this.scenes=/MR GLASS:\s*3\b/.test(info);
+ Object.assign(this,deviceIdentity(info));
+ if(this.scenes)ensure(/HackRF Board Rev:[ \t]+HackRF Pro R1\s*$/m.test(info)&&/Flash Runtime:[ \t]+4MB\s*$/m.test(info),'This beta requires HackRF Pro R1 with 4 MB flash.');
  const help=await this.command('help');
  ensure(['mkdir','frb','fwb','fseek','ftruncate','filesize','fclose','fopen','unlink'].every(k=>help.split(/\s+/).includes(k)),'This firmware lacks file commands. Use the SD card option.');
  }
@@ -65,6 +72,7 @@ class SerialCard{
  }
  // The v4 loader ignores versions above 4. Keep the app disabled until read-back.
  const app=p===appFile;
+ const version=app?a.slice(0,4):null;
  if(app){ensure(knownSelector(a),'Use the bundled selector only.');a=a.slice();a.fill(255,0,4)}
  await this.withFile(p,async()=>{
  for(let j=0;j<a.length;j+=512){let chunk=a.slice(j,j+512);
@@ -82,7 +90,7 @@ class SerialCard{
   ensure(equal(await this.read(p),a),'Incomplete app upload. Remove APPS/mrglass.ppmp and retry.')
   await this.withFile(p,async()=>{
    await this.echo('fwb 4');ensure((await this.until('\r\n')).trim()==='send 4 bytes');
-   await this.writer.write(selectorImage().subarray(0,4));ensure((await this.until('ch> ')).trim()==='ok')
+   await this.writer.write(version);ensure((await this.until('ch> ')).trim()==='ok')
   })
  }
  }}
@@ -139,8 +147,8 @@ async function transfer(c,changes,save){
  throw Error(e.message+(ok?' Previous files restored.':' Restore incomplete. Reconnect and check the saved backup.'))
  }}
 function describe(){
- $('apply').textContent=card?'Device options':'Copy to H4M';
- $('connect').textContent=card?'Connected':'Connect H4M';$('state').textContent=card?card.label+' · '+(card.full?'Menu support':card.folder?'Mounted card':'Splash support'):'Preview only · No device linked'
+ $('apply').textContent=card?'Device options':'Send skin to H4M';
+ $('connect').textContent=card?'Connected':'Connect H4M';$('state').textContent=card?card.label+' · '+(card.full?'Menu support':card.folder?'Mounted card':'Splash support'):'H4M + HackRF Pro'
 }
 function failure(e){modal('Connection or file error','<p>'+esc(e.message)+'</p><p>Check the cable and card, and close any other serial tab. An interrupted transfer may require a restart before reconnecting.</p>')}
 async function disconnect(){if(busy)return;let c=card;card=null;describe();try{await c?.close()}catch{}}
@@ -153,8 +161,16 @@ async function link(c){
 }
 function connect(){
  if(capturing)return msg('A console capture is still in progress.');
+ repeatFrame=false;clearTimeout(refreshTimer);
  if(card)return review();
- modal('Connect to MR GLASS','<p>Use a data cable with Mayhem running. Close Mayhem Hub’s serial connection first. Nothing changes until you confirm an upload.</p><button id="localView">Read display in Console</button><button class="cta" id="serial">Connect via USB</button><button id="folder">Choose mounted SD card</button><p>Use desktop Chrome or Edge. For a mounted card, select the card root in Mayhem’s SD over USB mode. Other browsers can use Export.</p><button id="last">Inspect last backup</button>');
+ modal('Send a skin',
+  '<p>Full menu skins need MR GLASS on an H4M with HackRF Pro. Close the Mayhem Hub connection before linking Studio.</p>'+
+  '<button class="cta" id="serial">Connect via USB</button>'+
+  '<button id="folder">Choose mounted SD card</button>'+
+  '<p>Use desktop Chrome or Edge. Other browsers can use Export → Download active skin.</p>'+
+  '<button id="setupDevice">Install firmware or return to stock</button>'+
+  '<details><summary>More options</summary><button id="localView">Read display in Console</button><button id="last">Last transfer backup</button></details>');
+ $('setupDevice').onclick=firmwareGuide;
  $('localView').hidden=location.origin!=='http://127.0.0.1:8462';
  $('localView').onclick=()=>{$('dialog').close();setView('Console');captureFrame()};
  $('serial').disabled=!navigator.serial;$('serial').onclick=()=>link(new SerialCard());
@@ -162,42 +178,53 @@ function connect(){
  $('last').onclick=showBackup
 }
 function review(){
- modal('Copy to H4M','<p>'+esc(card.label)+' · '+esc(S.name)+'</p>'+
- '<p>Close MR GLASS on the device first. Copy the pack to a slot and open it in Utilities → MR GLASS. The slot replaces any previous design in that position.</p>'+
- slotPicker()+'<label class="slot"><input type="checkbox" id="appCopy"> Include native selector · Mayhem v3.0 / API 4</label>'+
- '<button class="cta" id="storeSlot">Save pack to SD</button>'+
- '<p>Install the selector once. Only use trusted builds. Native apps share firmware privileges.</p>'+
- (card.folder?'<label class="slot"><input type="checkbox" id="patched"> I have MR GLASS v2 or v3 menu support</label><label class="slot"><input type="checkbox" id="extended"> Include v3 menu backgrounds</label>':'')+
- '<button id="commit"></button><p id="compat"></p>'+
- '<p>Each transfer replaces the previous browser backup. Enable splash in Settings and restart after applying.</p>'+
- '<button id="showConsole">View console</button><button id="last">Previous backup</button><button id="unlink">Disconnect</button>');
- const full=()=>card.full||$('patched')?.checked;
- function refresh(){
-  $('commit').textContent=full()?'Apply menu + splash now':'Apply splash now';
-  $('compat').textContent=full()?'Updates MRGLS.BIN and splash.bmp. v2 styles built-in tiles. Extra apps need the proposed v3 renderer. App screens stay native.':'Stock Mayhem displays splash.bmp. Menu graphics require renderer support in Mayhem.';
-  $('storeSlot').textContent=$('appCopy').checked?'Install selector + save pack':'Save pack to SD'
- }
- if(card.folder){$('patched').onchange=refresh;$('extended').onchange=refresh}
- $('appCopy').onchange=refresh;refresh();
- $('commit').onclick=()=>runTransfer(activeFiles(full(),card.scenes||$('extended')?.checked),false);
- $('storeSlot').onclick=()=>{
-  const extended=!!(card.scenes||$('extended')?.checked);
-  const changes=slotFiles(+$('slot').value,extended);
-  if($('appCopy').checked)changes[appFile]=selectorImage(extended);
+ const menus=card.full||card.folder;
+ const library=card.scenes||card.folder;
+ modal('Send '+(S.name.trim()||'skin'),
+  '<p class="buildName">'+esc(card.label)+'</p>'+
+  (card.folder?'<p>Use this SD card with MR GLASS firmware. Back it up first.</p>':'')+
+  (card.full&&!card.scenes?'<p>Older MR GLASS build. Some menu tiles will retain their original style.</p>':'')+
+  (menus?'<p>Return to Home. Apply replaces the current menu and boot image. Restart the device to see your design.</p>':
+   '<p>Stock Mayhem shows the boot image only. Install MR GLASS firmware for menu skins.</p><button id="setupDevice">Install firmware</button>')+
+  '<button class="cta" id="commit">'+(menus?'Apply skin':'Apply boot image only')+'</button>'+
+  (library?'<details><summary>Save to a switcher slot instead</summary>'+slotPicker()+
+   '<p>Replaces the chosen slot. Select this skin later in Utilities → MR.GLASS.</p>'+
+   (hasSelector()?'<label class="slot"><input type="checkbox" id="appCopy" checked> Include the MR.GLASS companion app</label><p>Native apps share firmware privileges. Install only trusted builds.</p>':'<p>Requires the installed MR.GLASS companion app.</p>')+
+   '<button id="storeSlot">Save selected slot</button></details>':'')+
+  '<p class="hint">Studio keeps one transfer backup in this browser.</p>'+
+  '<div class="dialogActions"><button id="last">Backup</button><button id="showConsole">Console</button><button id="unlink">Disconnect</button></div>');
+ if($('setupDevice'))$('setupDevice').onclick=firmwareGuide;
+ $('commit').onclick=()=>runTransfer(activeFiles(menus,library),false);
+ if(library)$('storeSlot').onclick=()=>{
+  const changes=slotFiles(+$('slot').value,true);
+  if($('appCopy')?.checked)changes[appFile]=selectorImage(true);
   runTransfer(changes,false)
  };
-  $('showConsole').disabled=!!card.folder;$('showConsole').onclick=()=>{$('dialog').close();setView('Console');captureFrame()};
+ $('showConsole').hidden=!!card.folder;
+ $('showConsole').onclick=()=>{$('dialog').close();setView('Console');captureFrame()};
  $('last').onclick=showBackup;$('unlink').onclick=async()=>{await disconnect();$('dialog').close()}
 }
+async function checkSlot(c,changes){
+ const active=await c.read(pack);
+ if(!active||active.length<2048||decoder.decode(active.slice(2016,2020))!=='MGU1')return;
+ const n=active[2020];
+ if(n>0&&n<=6&&changes[sceneName(n)])
+  throw Error('Slot 0'+n+' supplies the active menu. Choose a different slot or apply a skin first.');
+}
 async function runTransfer(changes,restore){
- lock(restore?'Restoring':'Applying skin');
+ const library=Object.keys(changes).some(p=>/0[1-6]\.MGU$/.test(p));
+ lock(restore?'Restoring':library?'Saving slot':'Applying skin');
  try{
-  if(!restore&&Object.keys(changes).some(p=>/0[1-6]\.MGU$/.test(p))&&!changes[appFile]){
+  if(!restore&&library)await checkSlot(card,changes);
+  if(!restore&&library&&!changes[appFile]){
    const installed=await card.read(appFile);
-   ensure(equal(installed,selectorImage(true)),'Extended packs need the matching experimental selector. Include the selector or export a standard pack.')
+   ensure(installed&&(hasSelector()?equal(installed,selectorImage(true)):true),'Install the current MR.GLASS companion app before saving a switcher slot.')
   }
-  await transfer(card,changes,restore?null:backupRecord);modal(restore?'Backup restored':'Upload verified','<p>All changed files passed read-back. Safely eject a mounted card before exiting USB mode. For library packs, open Utilities → MR GLASS, then Preview and Apply. Restart Mayhem to see the active design.</p><button id="done">Done</button>');$('done').onclick=()=>$('dialog').close()}
- catch(e){failure(e)}finally{unlock();if(card?.failed)await disconnect()}
+  await transfer(card,changes,restore?null:backupRecord);
+  const next=restore?'Restart to reload the restored files.':library?'Open Utilities → MR.GLASS, choose your slot, then Preview and Apply.':'Enable the splash in Settings and restart the H4M.';
+  modal(restore?'Backup restored':'Transfer verified','<p>Studio read back every changed file. '+(card.folder?'Safely eject the card. ':'')+next+'</p><button class="cta" id="done">Done</button>');
+  $('done').onclick=()=>$('dialog').close()
+ }catch(e){failure(e)}finally{unlock();if(card?.failed)await disconnect()}
 }
 async function showBackup(){
  try{let b=await backupRecord();if(!b)return modal('Backups','<p>No backup stored in this browser yet.</p>');

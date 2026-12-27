@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 44JACKK
 // Mayhem standalone_application_api_t v4. No allocation, threads, radio or flash API.
 #include <stdbool.h>
 #include <stdint.h>
@@ -23,6 +24,11 @@ static const uintptr_t *api;
 #define pixels CALL(43,void,Rect,const u16*,u32)
 
 enum { SLOTS=6, BMP=218934, MENU=1169408, NO_FILE=4, READ=1, WRITE_NEW=6 };
+#ifndef MRGLASS_LEGACY
+enum { SCENE_SIZE=128+6*3*240*288*2 };
+static Path const scenes[SLOTS]={u"/MRGLASS/01.MGU",u"/MRGLASS/02.MGU",u"/MRGLASS/03.MGU",
+                                 u"/MRGLASS/04.MGU",u"/MRGLASS/05.MGU",u"/MRGLASS/06.MGU"};
+#endif
 static Path const slots[SLOTS]={u"/MRGLASS/01.MGS",u"/MRGLASS/02.MGS",u"/MRGLASS/03.MGS",
                                 u"/MRGLASS/04.MGS",u"/MRGLASS/05.MGS",u"/MRGLASS/06.MGS"};
 static Path const root[2]={u"/MRGLS.BIN",u"/splash.bmp"};
@@ -35,7 +41,7 @@ static u16 thumb[80*96];
 static u32 hash;
 static u8 selected,phase,tick;
 static bool compatible;
-static enum {LIST,PREVIEW,SAVED,FAILED,RECOVERY} page;
+static enum {LIST,PREVIEW,SAVED,FAILED,PAIR_ERROR,RECOVERY} page;
 
 static u32 word(const u8 *p){
     return p[0]|(u32)p[1]<<8|(u32)p[2]<<16|(u32)p[3]<<24;
@@ -74,7 +80,7 @@ static bool menu_index(const u8 *p){
            !ascii(e+8,24)) return false;
         next+=4*w*h;
     }
-#ifndef MRGLASS_EXTENDED
+#ifdef MRGLASS_LEGACY
     return next==MENU&&zeroes(p+64+57*32,5*32);
 #else
     if(next!=MENU||!zeroes(p+64+57*32,4*32)) return false;
@@ -85,6 +91,45 @@ static bool menu_index(const u8 *p){
             !(tag[5]&128)&&zeroes(tag+6,2)&&zeroes(tag+12,20));
 #endif
 }
+#ifndef MRGLASS_LEGACY
+// Read-only preflight. The selected pack remains open on the first handle.
+// Reuse the thumbnail after confirmation to avoid an extra on-device buffer.
+static bool companion_ok(const u8 *tag){
+    if(!tag[0]) return true; // Earlier packs have no companion.
+    if(open_sd(output,scenes[selected],READ)) return false;
+    const u32 id=word(tag+8);
+    static const u8 columns[6]={3,2,2,3,3,2};
+    u8 *part=(u8*)thumb;
+    u32 got=0,crc=0xffffffffu;
+    bool ok=false;
+    static const u32 nibble[16]={
+        0,0x1db71064,0x3b6e20c8,0x26d930ac,0x76dc4190,0x6b6b51f4,0x4db26158,0x5005713c,
+        0xedb88320,0xf00f9344,0xd6d6a3e8,0xcb61b38c,0x9b64c2b0,0x86d3d2d4,0xa00ae278,0xbdbdf21c};
+    for(u32 pos=0;pos<SCENE_SIZE;){
+        const u32 count=SCENE_SIZE-pos>8192?8192:SCENE_SIZE-pos;
+        if(read_sd(output,part,count,&got)||got!=count) goto finish;
+        if(pos==0){
+            if(!same(part,"MGCARD01",8)||word(part+8)!=id||
+               part[12]!=selected+1||!zeroes(part+13,3)) goto finish;
+            for(int i=0;i<6;i++){
+                const u8 *style=part+16+16*i;
+                const u8 side=style[1];
+                if(style[0]!=columns[i]||
+                   (side&&(columns[i]!=2||side<62||side>110))) goto finish;
+            }
+        }
+        for(u32 i=pos?0:16;i<count;i++){
+            crc^=part[i];
+            crc=(crc>>4)^nibble[crc&15];
+            crc=(crc>>4)^nibble[crc&15];
+        }
+        pos+=count;
+    }
+    ok=(~crc==id&&!read_sd(output,part,1,&got)&&!got);
+finish:
+    return !close_sd(output)&&ok;
+}
+#endif
 static bool splash_header(const u8 *p){
     return same(p,"BM",2)&&word(p+2)==BMP&&!word(p+6)&&word(p+10)==54&&
            word(p+14)==40&&word(p+18)==240&&word(p+22)==304&&
@@ -114,11 +159,15 @@ static bool open_preview(void){
 }
 static bool stage(int i){
     u32 size=i?BMP:MENU;
+    if(!read_exact(buf,sizeof buf)||!(i?splash_header(buf):menu_index(buf))) return false;
+#ifndef MRGLASS_LEGACY
+    if(!i&&!companion_ok(buf+2016)){page=PAIR_ERROR;return false;}
+#endif
     if(open_sd(output,temp[i],WRITE_NEW)) return false;
     bool ok=true;
     for(u32 pos=0;pos<size;){
         u32 n=size-pos>sizeof buf?sizeof buf:size-pos, wrote=0;
-        if(!read_exact(buf,n)||(!pos&&!(i?splash_header(buf):menu_index(buf)))||
+        if((pos&&!read_exact(buf,n))||
            write_sd(output,buf,n,&wrote)||wrote!=n){ok=false;break;}
         digest(buf,n);
         pos+=n;
@@ -193,8 +242,8 @@ static void buttons(const char *left,const char *right){
 static void paint(void){
     if(!compatible) return;
     box(0,16,240,304,DARK);
-    text(12,25,"MR GLASS",MINT,DARK);
-    text(12,48,"SKIN LIBRARY",INK,DARK);
+    text(12,25,"MR.GLASS",MINT,DARK);
+    text(12,48,page==LIST?"Choose a skin":page==PREVIEW?"Preview":"Skin library",INK,DARK);
     if((page==LIST||page==PREVIEW)&&headers[selected][16]) rain();
     if(page==LIST){
         for(int j=0;j<SLOTS;j++){
@@ -210,18 +259,23 @@ static void paint(void){
     }else if(page==PREVIEW){
         pixels((Rect){80,80,80,96},thumb,80*96);
         text(12,184,(char*)headers[selected]+20,MINT,DARK);
-        text(12,210,"Replace menu + splash?",INK,DARK);
-        text(12,229,"Stock uses splash only.",DIM,DARK);
-        text(12,248,"Last backup is replaced.",DIM,DARK);
+        text(12,210,"Apply to menus and boot?",INK,DARK);
+        text(12,229,"Your current design will",DIM,DARK);
+        text(12,248,"replace the last backup.",DIM,DARK);
         box(8,280,105,32,MINT);text(40,288,"Apply",DARK,MINT);
         box(119,280,113,32,SURFACE);text(151,288,"Cancel",INK,SURFACE);
     }else{
         if(page==SAVED){
-            text(12,104,"Skin saved to SD",MINT,DARK);
-            text(12,135,"Enable splash in Settings.",INK,DARK);
-            text(12,155,"Restart Mayhem to load it.",INK,DARK);
-            text(12,195,"Custom menus need MR GLASS",DIM,DARK);
-            text(12,214,"menu support in Mayhem.",DIM,DARK);
+            text(12,104,"Skin applied",MINT,DARK);
+            text(12,135,"Exit to see your menus.",INK,DARK);
+            text(12,170,"For the boot image, enable",DIM,DARK);
+            text(12,190,"Settings > Splash settings",DIM,DARK);
+            text(12,210,"and restart the device.",DIM,DARK);
+        }else if(page==PAIR_ERROR){
+            text(12,104,"Missing or damaged layers",WARN,DARK);
+            text(12,135,"Copy the matching .MGS and",INK,DARK);
+            text(12,155,".MGU files into MRGLASS.",INK,DARK);
+            text(12,195,"Keep both slot numbers.",DIM,DARK);
         }else{
             text(12,108,page==RECOVERY?"Check .BAK files on SD":"Could not apply skin",WARN,DARK);
             text(12,140,"Check the pack, SD space",INK,DARK);
@@ -234,7 +288,10 @@ static void initialize(const uintptr_t *table){
     api=table;
     compatible=*(const u16*)api[46]==320&&*(const u16*)api[47]==240;
     if(!compatible) return;
+    page=LIST;
+    selected=phase=tick=0;
     for(int i=SLOTS-1;i>=0;i--){
+        headers[i][0]=headers[i][16]=0;
         if(open_sd(input,slots[i],READ)) continue;
         bool ok=read_exact(headers[i],64)&&header(headers[i]);
         close_sd(input);
@@ -330,8 +387,8 @@ _Static_assert(sizeof(struct App)==96,"Mayhem v4 app descriptor layout");
 #endif
 __attribute__((section(".standalone_application_information"),used))
 const struct App _standalone_application_information={
-    4,"MR GLASS",
-    {0x00f0,0x03fc,0x0606,0x0c33,0x0c13,0x0c03,0x0c03,0x0606,
-     0x03fc,0x07f0,0x0e00,0x1c00,0x3800,0x7000,0x6000,0},
+    4,"MR.GLASS",
+    {0x01e0,0x03f0,0x07f8,0x07f8,0x1ffe,0x0e78,0x1150,0x1570,
+     0x1164,0x0ecc,0x161e,0x273f,0x4f3e,0x8f7c,0x1f7e,0x3f7f},
     MINT,0,initialize,event,shutdown,paint,touch,focus,key,encoder,keyboard
 };

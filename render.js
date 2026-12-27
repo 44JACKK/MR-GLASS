@@ -94,15 +94,18 @@ function pageStart(s,m,index){
 let viewport={menu:'Home',start:0};
 function currentPage(){
  const count=tiles(S,menu),limit=Math.max(0,visibleNames(S,menu).length-count);
- if(viewport.menu!==menu||selected<viewport.start||selected>=viewport.start+count||viewport.start>limit)
-  viewport={menu,start:pageStart(S,menu,selected)};
+ const cols=240/dims(S,menu)[0];
+ if(viewport.menu!==menu||viewport.start>limit)viewport={menu,start:0};
+ // Encoder navigation scrolls a row. The page arrows move a full screen.
+ if(selected<viewport.start)viewport.start=Math.floor(selected/cols)*cols;
+ if(selected>=viewport.start+count)viewport.start=Math.min(limit,Math.floor((selected-count+cols)/cols)*cols);
  return viewport.start
 }
 function advancePage(direction){
  const n=tiles(S,menu),last=Math.max(0,visibleNames(S,menu).length-n),start=currentPage();
  const next=direction>0?(start<last?Math.min(last,start+n):0):(start>0?Math.max(0,start-n):last);
  viewport={menu,start:next};
- if(selected<next||selected>=next+n)selected=next
+ if(selected<next||selected>=next+n)selected=direction<0?Math.min(next+n-1,last+n-1):next
 }
 function nativeText(g,str,x,y,width,color){
  const font=nativeFonts[width],stride=width===5?5:16;
@@ -133,7 +136,9 @@ function nativeTile(g,s,m,index,key,focus,wall){
  nativeText(g,title,x+Math.floor((span-title.length*width)/2),top+20,width,focus?sel:readable(s.ink,s.panel,4.5))
 }
 function nativeBadge(name,m,ink){
- const data=menuExtras[m]?.[name]?.[0];
+ const data=menuExtras[m]?.[name]?.[0];return nativeMask(data,ink)
+}
+function nativeMask(data,ink){
  if(!data)return '';
  const id='native/'+data+ink;
  if(!images.has(id)){
@@ -244,17 +249,20 @@ function render(s=S,m=menu,sel=selected,which=view,fx=null,offset=null){
  if(which==='Menu'&&typeof nativeFonts!=='undefined'){
   // Time and radio indicators are examples. Console supplies the live status strip.
   g.fillStyle='#000';g.fillRect(0,0,240,16);
-  nativeText(g,m==='Home'?s.caption.slice(0,15):'< '+m,2,0,8,'#fff');
+  // Match the H4M's RGB565 accent lifted towards white.
+  const accent='rgb('+s.accent.slice(1).match(/../g).map((c,i)=>128+((parseInt(c,16)>>1)&(i===1?124:120))).join(',')+')';
+  nativeText(g,m==='Home'?(s.caption||'MR GLASS').slice(0,15):'< '+m,2,0,8,accent);
   nativeText(g,'SD   14:32',155,4,5,'#eee');
   g.strokeStyle='#fff';g.strokeRect(218.5,4.5,15,7);g.fillStyle='#fff';g.fillRect(220,6,10,4);g.fillRect(235,6,1,4);
   if(m==='Home'){
-   g.fillStyle='#101010';g.fillRect(0,304,240,16);nativeText(g,s.subtitle.slice(0,21),4,304,8,'#fff');nativeText(g,'14:32:00',176,304,8,'#fff')
+   g.fillStyle='#000';g.fillRect(0,304,240,16);
+   g.drawImage(images.get(nativeMask(searchMask,'#fff')),0,304);
+   nativeText(g,'MRGLS.V1.BETA',18,308,5,accent);nativeText(g,'14:32:00',176,304,8,'#fff')
   }else{
-   g.fillStyle='#808080';g.fillRect(0,304,240,16);
-   g.fillStyle='#efefef';g.fillRect(0,304,240,1);g.fillRect(119,304,1,16);
-   const len=visibleNames(s,m).length;
-   if(sel>0)nativeText(g,'< PREV',45,308,5,'#fff');
-   if(sel+1<len)nativeText(g,'NEXT >',165,308,5,'#fff')
+   g.fillStyle='#080810';g.fillRect(0,304,240,16);
+   const pageButton=(x,label)=>{nativeText(g,label,x+45,308,5,accent);g.fillRect(x+4,304,112,1)};
+   if(sel>0)pageButton(0,'< PREV');
+   if(sel+1<visibleNames(s,m).length)pageButton(120,'NEXT >')
   }
  }
  return a

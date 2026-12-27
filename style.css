@@ -183,3 +183,53 @@ header{background:color-mix(in srgb,var(--hot) 8%,#111217);gap:16px}
 .slot{display:flex;align-items:center;gap:10px;margin:12px 0;font-size:13px}
 .slot select{flex:1;min-height:32px}
 .slot input{flex:none;width:16px;height:16px}
+
+/* MR GLASS V1 Beta */
+.brand{gap:8px}
+.brand svg{width:49px;height:49px;flex:none}
+.brand span{display:block;font-weight:900;letter-spacing:.07em;transform:skew(-7deg)}
+.brand small{display:block;font:700 9px/1.2 'DejaVu Sans',sans-serif;letter-spacing:.17em;margin-top:5px;color:#91ddcf}
+header nav{white-space:nowrap}
+header #firmware{background:transparent;color:#c8cdd8;font-size:13px}
+header #firmware:hover{background:#ffffff10;color:var(--ink)}
+#imageShortcut{margin:0 0 17px;border:1px solid color-mix(in srgb,var(--hot) 35%,var(--line));background:color-mix(in srgb,var(--hot) 7%,var(--paper));padding:10px 6px}
+#imageShortcut:hover{border-color:var(--hot)}
+#imageShortcut svg{color:var(--hot)}
+#library button:nth-child(n+4){grid-column:span 2}
+#library:has(button:nth-child(5):last-child) button:nth-child(n+4){grid-column:span 3}
+dialog{max-height:90svh;scrollbar-width:thin}
+dialog #content{overflow-wrap:anywhere}
+dialog .buildName{color:#91ddcf;font-size:13px;font-weight:700;margin-top:-7px}
+dialog strong{color:#f6f8ff}
+.installSteps{padding-left:21px;font-size:14px}
+.installSteps li{padding-left:6px}
+.installSteps li::marker{font-weight:800;color:#91ddcf}
+.guideLink{display:block;color:#91ddcf;text-decoration:none;margin:10px 0;font-weight:700}
+.guideLink.cta{display:block;padding:12px;border-radius:8px;line-height:1.35;color:var(--onhot);text-align:center;margin-bottom:17px}
+.guideLink:not(.cta):hover{text-decoration:underline}
+dialog .dialogActions{display:flex;gap:6px}
+dialog .dialogActions button{flex:1;padding:9px 5px;font-size:13px}
+dialog #activeKit+ p{margin:6px 0 13px}
+dialog #project{margin-bottom:16px}
+dialog summary{gap:12px}
+@media(min-width:891px) and (max-width:1030px){
+ header nav{gap:5px}header nav button{font-size:13px;padding-inline:9px}#title{min-width:0}.brand{font-size:17px}
+}
+@media(max-width:890px){
+ header nav{gap:5px}header nav button{padding-inline:8px;font-size:13px}
+ .brand svg{width:40px;height:40px}.brand small{font-size:8px;letter-spacing:.1em}
+ .tintControl label{font-size:11px}
+}
+@media(max-width:760px){
+ header{height:auto;flex-wrap:wrap;padding:9px 13px}
+ header nav{width:100%;order:3}
+ header nav button{flex:auto;font-size:12px}
+ .brand svg{width:38px;height:38px}
+ #title{display:flex;order:4;min-width:0}
+ #title input{min-width:0;font-size:14px;flex:1}
+ #status{font-size:11px;flex:none}
+}
+@media(max-width:385px){
+ header nav button,header #firmware{padding-inline:5px;font-size:11px}
+ .brand{font-size:13px}.brand small{font-size:7px}
+}

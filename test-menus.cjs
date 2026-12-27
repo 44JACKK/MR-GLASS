@@ -52,9 +52,13 @@ for(const [k,family] of editionFamilies.entries()){
 vm.runInContext(`
  S=preset(8);
  const items=visibleNames(S,'Utilities');
- assert.equal(items.length,22);assert.equal(items[21],'MR GLASS');
+ assert.equal(items.length,22);assert.equal(items[21],'MR.GLASS');
  assert.equal(pageStart(S,'Utilities',21),10);
- menu='Utilities';selected=0;advancePage(1);assert.equal(currentPage(),10);
+ menu='Utilities';selected=0;assert.equal(currentPage(),0);
+ selected=12;assert.equal(currentPage(),2);
+ selected=14;assert.equal(currentPage(),4);
+ selected=3;assert.equal(currentPage(),2);
+ selected=0;assert.equal(currentPage(),0);advancePage(1);assert.equal(currentPage(),10);
  for(selected=10;selected<=21;selected++)assert.equal(currentPage(),10);
  selected=11;advancePage(-1);assert.equal(currentPage(),0);
  selected=0;advancePage(-1);assert.equal(currentPage(),10);advancePage(1);assert.equal(currentPage(),0);
