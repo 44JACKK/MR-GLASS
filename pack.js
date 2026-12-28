@@ -103,7 +103,7 @@ function activeBundle(){return zip(activeFiles(true,true))}
 function bundle(n=1,extended=true){
  if(typeof selectorImage!=='function')return zip(slotFiles(n,extended));
  return zip({'skin.mrglass':bytes(project()),[appFile]:selectorImage(extended),...slotFiles(n,extended),
- 'README.txt':bytes('MR GLASS V1 Beta for H4M + Pro R1 or H2 + One R9. Back up the card. Keep skin.mrglass on your computer. Merge APPS and MRGLASS into the SD root. Existing files in this slot will be replaced. Keep the numbered MGS and MGU pair together. Open Utilities > MR.GLASS, choose the slot, Preview and Apply. Enable the splash in Settings and restart. Install only trusted native apps. This kit does not flash firmware.')})
+ 'README.txt':bytes('MR GLASS (BETA V2) for H4M + Pro R1 or H2 + One R9. Back up the card. Keep skin.mrglass on your computer. Merge APPS and MRGLASS into the SD root. Existing files in this slot will be replaced. Keep the numbered MGS and MGU pair together. Open Utilities > MR.GLASS, choose the slot, Preview and Apply. Enable the splash in Settings and restart. Install only trusted native apps. This kit does not flash firmware.')})
 }
 function validate(p){
  const ok=t=>{if(!t)throw Error('Invalid or incompatible MR GLASS project')};
