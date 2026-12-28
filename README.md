@@ -4,7 +4,7 @@
 
 **Custom PortaPack firmware by 44JACKK**, forked from [Mayhem v3.0.0](https://github.com/portapack-mayhem/mayhem-firmware/releases/tag/v3.0.0).
 
-I got tired of looking at the same generic menus. I wanted a more creative interface that might inspire you to make one of your own.
+I got tired of looking at the same generic menus. I wanted a more creative interface that might spark more creativity.
 
 **H4M · HackRF Pro R1 · 4 MB flash · 240 × 320 · microSD**  
 This build is for that combination only. It themes the launcher, scrolling menus and startup. Apps keep their Mayhem controls.
