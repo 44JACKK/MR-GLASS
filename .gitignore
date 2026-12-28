@@ -1,0 +1,4 @@
+build/
+*.elf
+node_modules/
+__pycache__/

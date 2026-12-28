@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MR GLASS" viewBox="0 0 354 112" width="354" height="112">
+ <title>MR GLASS</title>
+ <rect width="354" height="112" rx="20" fill="#101626"/>
+ <g transform="translate(20 16)">
+ <g fill="#0b1221">
+  <circle cx="38" cy="40" r="36" fill="#7cead3"/>
+  <path d="M14 22 22 7Q24 3 30 5L40 8 46 7Q50 7 51 12L54 23 38 27Z"/>
+  <path d="m19 16 33 1 1 6-37-2z" fill="#7cead3"/>
+  <path d="M3 23Q4 17 37 20T65 28Q60 33 33 30T3 23"/>
+  <path d="M17 25 48 28 46 35 50 42 45 43 42 54 25 53 21 44 17 41Z"/>
+  <path d="m20 30 15 2-4 4-7-2z" fill="#7cead3"/>
+  <path d="M20 41 7 37 14 53 8 58Q19 76 38 76T68 62L52 54 56 39 39 48Z"/>
+  <path d="m14 43 21 10 5 18-11-13 2-3zM42 54l9-9-7 15-2 8z" fill="#7cead3"/>
+  <g stroke-linecap="round">
+   <path d="m59 47 15 24" fill="none" stroke="#0b1221" stroke-width="10"/>
+   <path d="m59 47 15 24" fill="none" stroke="#efffff" stroke-width="5"/>
+   <circle cx="51" cy="36" r="17" stroke="#0b1221" stroke-width="3" fill="#f1ffff"/>
+   <circle cx="51" cy="36" r="12"/>
+   <path d="M42 36Q49 29 60 35L53 40 46 40Z" fill="#7cead3"/>
+   <circle cx="51" cy="36" r="3"/>
+   <path d="M43 30Q46 26 52 26" fill="none" stroke="#f1ffff" stroke-width="2"/>
+   <path d="M51 62 61 56Q63 50 67 54L74 63Q75 67 69 69L58 73Z" stroke="#0b1221" stroke-width="3"/>
+   <path d="m57 60 7-5m-4 9 7-5m-4 9 7-5" fill="none" stroke="#7cead3" stroke-width="2.5"/>
+  </g>
+ </g>
+ <g transform="translate(90 20) skewX(-7)" fill="none" stroke="#f1ffff" stroke-width="6" stroke-linejoin="round">
+  <path d="M3 34V4L15 21 27 4V34M38 34V4H53Q61 4 61 12T53 20H38M50 20 62 33"/>
+  <path d="M106 10Q102 4 95 4Q83 4 83 18T95 32Q100 32 106 29V19H95M117 1V31H136M141 34 153 4 165 34M145 24H161"/>
+  <path d="M193 8Q188 4 182 4Q172 4 172 11T182 18Q193 19 193 25T182 32Q176 32 171 28M223 8Q218 4 212 4Q202 4 202 11T212 18Q223 19 223 25T212 32Q206 32 201 28"/>
+ </g>
+ </g>
+</svg>
