@@ -1,12 +1,12 @@
 <img src="logo.svg" width="74" alt="MR GLASS detective">
 
-# MR GLASS · V2
+# MR GLASS (BETA V2)
 
 **Custom PortaPack firmware by 44JACKK**, forked from [Mayhem v3.0.0](https://github.com/portapack-mayhem/mayhem-firmware/releases/tag/v3.0.0).
 
 Design your menus in **MR GLASS Studio**, then switch skins on the PortaPack without a computer. Both tested setups use a **240 × 320 display** and a **FAT32 microSD card**.
 
-V2 is the project release name. The current flash packages retain their original filenames and Home version labels, as listed below.
+BETA V2 is the project release name. The current flash packages retain their original filenames and Home version labels, as listed below.
 
 | PortaPack and radio | Firmware package | Version on Home | Status |
 |---|---|---|---|
@@ -69,9 +69,10 @@ Full menu skins require MR GLASS firmware. Stock Mayhem can display a custom boo
 
 ## Roadmap
 
-- **V2 · Current** · H4M + HackRF Pro R1 and H2 + HackRF One R9, each with its own flash package. Both configurations have been tested on hardware.
+- **Beta V1** · H4M + HackRF Pro R1 only.
+- **Beta V2 · Current** · H4M + HackRF Pro R1 and H2 + HackRF One R9, each with its own flash package. Both configurations have been tested on hardware.
 - **Next** · Investigate remaining H2 scrolling issues, test more radio revisions and add PortaRF support.
-- **V2 Stable** · Planned after the remaining hardware and compatibility checks.
+- **Stable release** · Planned after the remaining hardware and compatibility checks.
 
 ## Return to stock
 
