@@ -12,7 +12,7 @@ function deviceIdentity(info){
  ensure(version,'Mayhem did not report a version. Return to Home and reconnect.');
  const support=info.match(/^MR GLASS:[ \t]*([23])[ \t]*\r?$/m)?.[1];
  const scenes=support==='3';
- return {label:scenes&&version==='MRGLS.H2.B1'?'MR GLASS V1 Beta · H2 / One R9':scenes&&version==='MRGLS.V1.BETA'?'MR GLASS V1 Beta':(support?'':'Mayhem ')+version,full:!!support,scenes}
+ return {label:scenes&&version==='MRGLS.H2.B1'?'MR GLASS (BETA V2) · H2 / One R9':scenes&&version==='MRGLS.V1.BETA'?'MR GLASS (BETA V2) · H4M / Pro R1':(support?'':'Mayhem ')+version,full:!!support,scenes}
 }
 function checkBoard(info){
  function value(field){
@@ -23,7 +23,7 @@ function checkBoard(info){
  const runtime=value('Flash Runtime'),current=value('Flash Current');
  if(version==='MRGLS.V1.BETA'&&board==='HackRF Pro R1'&&device==='HackRF Pro'&&runtime==='4MB'&&current==='3MB')return 'pro';
  if(version==='MRGLS.H2.B1'&&/^(HackRF )?R9$/.test(board)&&device==='HackRF One'&&runtime==='1MB'&&current==='1MB')return 'h2';
- throw Error('Board and firmware do not match a V1 Beta build. Check the flash guide for your radio. No files were written.');
+ throw Error('Board and firmware do not match a supported MR GLASS build. Check the flash guide for your radio. No files were written.');
 }
 class SerialCard{
  async connect(){
@@ -161,7 +161,7 @@ async function transfer(c,changes,save){
 function describe(){
  $('target').disabled=!!card?.model;
  $('apply').textContent=card?'Device options':'Send skin';
- $('connect').textContent=card?'Connected':'Connect USB';$('state').textContent=card?card.label+' · '+(card.full?'Menu support':card.folder?'Mounted card':'Splash support'):'V1 Beta · H4M Pro or H2 One'
+ $('connect').textContent=card?'Connected':'Connect USB';$('state').textContent=card?card.label+' · '+(card.full?'Menu support':card.folder?'Mounted card':'Splash support'):'Beta V2 · H4M Pro or H2 One'
 }
 function failure(e){modal('Connection or file error','<p>'+esc(e.message)+'</p><p>Check the cable and card, and close any other serial tab. An interrupted transfer may require a restart before reconnecting.</p>')}
 async function disconnect(){if(busy)return;let c=card;card=null;describe();try{await c?.close()}catch{}}
