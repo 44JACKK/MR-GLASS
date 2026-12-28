@@ -8,8 +8,8 @@ Design your menus in **MR GLASS Studio**, then switch skins on the PortaPack wit
 
 | PortaPack and radio | Firmware package | Version on Home | Status |
 |---|---|---|---|
-| H4M + HackRF Pro R1 · 4 MB | [H4M Pro](MRGLS.V1.BETA-H4M-Pro.ppfw.tar) | `MRGLS.V1.BETA` | Tested on one unit |
-| H2 + HackRF One R9 · 1 MB | [H2 One](MRGLS-H2-One-V1-Beta.ppfw.tar) | `MRGLS.H2.B1` | Tested on one unit |
+| H4M + HackRF Pro R1 · 4 MB | [H4M Pro](https://github.com/44JACKK/MR-GLASS/raw/refs/heads/main/MRGLS.V1.BETA-H4M-Pro.ppfw.tar) | `MRGLS.V1.BETA` | Tested on one unit |
+| H2 + HackRF One R9 · 1 MB | [H2 One](https://github.com/44JACKK/MR-GLASS/raw/refs/heads/main/MRGLS-H2-One-V1-Beta.ppfw.tar) | `MRGLS.H2.B1` | Tested on one unit |
 
 ![Gallery of custom MR GLASS launcher and menu designs with distinct colours, icons and artwork.](Gallery.png)
 
