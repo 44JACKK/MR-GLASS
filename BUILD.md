@@ -1,4 +1,4 @@
-# Building MR GLASS V1 Beta
+# Building MR GLASS (BETA V2)
 
 [Mayhem v3.0.0](https://github.com/portapack-mayhem/mayhem-firmware/tree/93e59c888f745a93899343cf7fc4784e124113f3) is the pinned base. The [build script](build-firmware.sh) reconstructs the source trees from the tagged commit and the patches in this repository. Two separate builds share the [menu patch](MR-GLASS.patch).
 
