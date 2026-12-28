@@ -79,7 +79,7 @@ for(const file of ['MRGLASS/00.MGU','MRGLS.BIN','splash.bmp'])assert(directory.i
 for(const file of ['.ppfw.tar','APPS/mrglass.ppmp','skin.mrglass'])assert(!directory.includes(file));
 output("active.zip",direct);
 const v1=deviceIdentity('Mayhem Version:    MRGLS.V1.BETA\\r\\nMR GLASS:    3\\r\\n');
-assert(v1.full&&v1.scenes&&v1.label==='MR GLASS V1 Beta');
+assert(v1.full&&v1.scenes&&v1.label==='MR GLASS (BETA V2) · H4M / Pro R1');
 const proInfo='Mayhem Version:   MRGLS.V1.BETA\\r\\nHackRF Board Rev: HackRF Pro R1\\r\\nDevice: HackRF Pro\\r\\nFlash Runtime:    4MB\\r\\nFlash Current: 3MB\\r\\n';
 const oneInfo='Mayhem Version: MRGLS.H2.B1\\r\\nHackRF Board Rev: HackRF R9\\r\\nDevice: HackRF One\\r\\nFlash Runtime: 1MB\\r\\nFlash Current: 1MB\\r\\nMR GLASS: 3\\r\\n';
 assert.equal(checkBoard(proInfo),'pro');
@@ -144,7 +144,7 @@ output('Solar-Drift.mrglass',project());
  };
  navigator.serial={requestPort:async opts=>{assert.deepEqual(opts.filters,[{usbVendorId:0x1d50,usbProductId:0x6018}]);return mock}};
  const usb=new SerialCard();
- await usb.connect();assert(opened&&usb.scenes&&usb.label==='MR GLASS V1 Beta');
+ await usb.connect();assert(opened&&usb.scenes&&usb.label==='MR GLASS (BETA V2) · H4M / Pro R1');
  assert.deepEqual(tx,['','info','help']);
  await usb.close();assert(closed&&released===2&&usb.model==='pro');
  infoReply=oneInfo;closed=false;
