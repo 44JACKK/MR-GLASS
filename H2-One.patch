@@ -1,0 +1,44 @@
+diff --git a/firmware/common/i2cdev_max17055.hpp b/firmware/common/i2cdev_max17055.hpp
+index 7b74304..920d2a0 100644
+--- a/firmware/common/i2cdev_max17055.hpp
++++ b/firmware/common/i2cdev_max17055.hpp
+@@ -261,21 +261,31 @@ using address_t = uint8_t;
+ 
+ class I2cDev_MAX17055 : public I2cDev {
+    public:
++    // Keep the register values and original table argument order. Group the
++    // words and pack the flags so the 1 MiB build spends less flash on padding.
+     struct RegisterEntry {
+         const char* name;
+-        uint8_t address;
+         const char* type;
+-        float scalar;
+-        bool is_signed;
+         const char* unit;
+-        bool abbr_units;
++        float scalar;
+         int resolution;
+-        bool is_user;
+-        bool is_save_restore;
+-        bool is_nv;
+         uint16_t por_data;
+-        bool is_read_only;
++        uint8_t address;
++        bool is_signed : 1;
++        bool abbr_units : 1;
++        bool is_user : 1;
++        bool is_save_restore : 1;
++        bool is_nv : 1;
++        bool is_read_only : 1;
++
++        constexpr RegisterEntry(const char* n, uint8_t a, const char* t, float multiplier,
++                                bool sign, const char* u, bool abbr, int decimals,
++                                bool user, bool save, bool nv, uint16_t reset, bool read_only)
++            : name(n), type(t), unit(u), scalar(multiplier), resolution(decimals),
++              por_data(reset), address(a), is_signed(sign), abbr_units(abbr),
++              is_user(user), is_save_restore(save), is_nv(nv), is_read_only(read_only) {}
+     };
++    static_assert(sizeof(void*) != 4 || sizeof(RegisterEntry) == 24);
+     static const RegisterEntry entries[];
+     static constexpr size_t entries_count = 144;
+ 

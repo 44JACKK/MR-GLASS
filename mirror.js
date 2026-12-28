@@ -73,7 +73,7 @@ function paintConsole(){
   return
  }
  g.save();g.fillStyle='#0b1017';g.fillRect(0,0,240,320);g.textAlign='center';
- g.font='bold 15px monospace';g.fillStyle='#83e3d6';g.fillText('H4M  /  USB',120,138);
+ g.font='bold 15px monospace';g.fillStyle='#83e3d6';g.fillText('PortaPack  /  USB',120,138);
  g.font='12px monospace';g.fillStyle='#c6ccdf';g.fillText(capturing?'Reading display…':'Capture a frame below',120,167);g.restore()
 }
 async function captureFrame(){
@@ -94,7 +94,7 @@ async function captureFrame(){
  ensure((await c.until('ch> ')).trim()==='ok','Invalid display reply');
  raw=lines.join('\n')
  }else{
- if(location.origin!=='http://127.0.0.1:8462')throw Error('Use Connect H4M in Chrome or run serve.py for local capture.');
+ if(location.origin!=='http://127.0.0.1:8462')throw Error('Use Connect USB in Chrome or run serve.py for local capture.');
  const r=await fetch('/api/frame',{method:'POST',headers:{'Content-Type':'application/json','X-MR-Glass':'1'},body:'{}'});
  if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Start serve.py or connect using Web Serial.');
  version='Mayhem '+r.headers.get('X-Mayhem-Version');raw=await r.text()
@@ -120,7 +120,7 @@ function previewOnFrame(g,s){
 }
 function mirrorUI(){
  $('sections').hidden=true;$('sections').style.display='none';
- $('inspector').innerHTML='<div class="heading"><h2>Device display</h2></div><p class="hint">'+esc(frameVersion||'Mayhem over USB')+'</p><p class="hint">'+esc(frameStatus||'Read the full-colour screen from your H4M. A frame can take about 12 seconds.')+'</p><p class="hint">Navigate on the physical PortaPack. Auto refresh reads a new frame after each completed capture. It stops when you leave Console.</p><button id="designNow" class="border">Open skin designer →</button>';
+ $('inspector').innerHTML='<div class="heading"><h2>Device display</h2></div><p class="hint">'+esc(frameVersion||'Mayhem over USB')+'</p><p class="hint">'+esc(frameStatus||'Read the full-colour screen from your PortaPack. A frame can take about 12 seconds.')+'</p><p class="hint">Navigate on the physical PortaPack. Auto refresh reads a new frame after each completed capture. It stops when you leave Console.</p><button id="designNow" class="border">Open skin designer →</button>';
  if(lastFrame){
  $('designNow').textContent='Compare in Design →';
  $('inspector').insertAdjacentHTML('beforeend','<div class="row"><label for="overlay">Preview over capture</label><input type="checkbox" id="overlay"></div><div class="row"><label for="layer">Skin from</label><select id="layer">'+labels.map(n=>'<option>'+n+'</option>').join('')+'</select></div><p class="hint">This preview blends artwork into grey areas. Switch it off for the unmodified console pixels.</p>');

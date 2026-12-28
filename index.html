@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MR GLASS Studio · H4M skin editor</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MR GLASS Studio · PortaPack skin editor</title>
 <link rel="icon" href="logo.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
 <body>
 <header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 80 80" aria-hidden="true">
@@ -26,7 +26,7 @@
  </g>
 </svg><div><span>MR GLASS</span><small>V1 BETA &nbsp; / &nbsp; STUDIO</small></div></div>
 <div id="title"><input id="name" maxlength="45" aria-label="Skin name"><span id="status">Local draft</span></div>
-<div class="tintControl"><label for="tint">Studio</label><input type="color" id="tint" aria-label="Editor colour"><label><input id="match" type="checkbox"> Match skin</label></div><nav><button id="firmware" title="Flash with Mayhem Hub or the H4M Flash Utility">Flash guide</button><button id="import" title="Open an editable .mrglass project">Open project</button><button id="export">Export</button><button class="cta" id="connect">Connect H4M</button></nav></header>
+<div class="tintControl"><label for="tint">Studio</label><input type="color" id="tint" aria-label="Editor colour"><label><input id="match" type="checkbox"> Match skin</label></div><nav><button id="firmware" title="Flash with Mayhem Hub or the on-device Flash Utility">Flash guide</button><button id="import" title="Open an editable .mrglass project">Open project</button><button id="export">Export</button><button class="cta" id="connect">Connect USB</button></nav></header>
 <main>
 <aside class="left"><div class="heading"><h2>Skins</h2><button id="shuffle" title="New colour and artwork combination">Shuffle</button></div>
 <div class="scopeBar"><select id="scope" aria-label="Skin scope"><option value="all">All screens</option><option value="one">Home only</option></select><button id="same" hidden title="Use this look on every menu, replacing individual designs">Use on all</button></div><small id="scopeInfo"></small><div class="seg" id="library"><button data-shelf="Starter">Starter</button><button data-shelf="Personal">Personal</button><button data-shelf="Hacker">Hacker</button><button data-shelf="Retro">Retro</button><button data-shelf="Culture">Culture</button><button data-shelf="Classic">Classic</button></div>
@@ -35,18 +35,18 @@
 <button class="border" id="open2">Open a saved design</button>
 </aside>
 <section class="workspace">
-<div class="tools"><div class="pair"><button id="undo" aria-label="Undo" title="Undo (Ctrl Z)">↶</button><button id="redo" aria-label="Redo" title="Redo">↷</button></div><div class="tabs" id="tabs"><button data-view="Console" title="Capture your H4M display over USB">Console</button><button data-view="Menu">Design</button><button data-view="Boot" title="Design the startup image and colour sequence">Boot</button></div><button id="zoom" title="Toggle actual size">1×</button></div>
+<div class="tools"><div class="pair"><button id="undo" aria-label="Undo" title="Undo (Ctrl Z)">↶</button><button id="redo" aria-label="Redo" title="Redo">↷</button></div><div class="tabs" id="tabs"><button data-view="Console" title="Capture your PortaPack display over USB">Console</button><button data-view="Menu">Design</button><button data-view="Boot" title="Design the startup image and colour sequence">Boot</button></div><button id="zoom" title="Toggle actual size">1×</button></div>
 <div class="editionBanner" id="editionBanner"></div><div class="stage">
-<div class="device"><canvas id="screen" width="240" height="320" tabindex="0" aria-label="H4M skin preview. Use arrow keys and Enter."></canvas></div></div>
+<div class="device"><canvas id="screen" width="240" height="320" tabindex="0" aria-label="PortaPack skin preview. Use arrow keys and Enter."></canvas></div></div>
 <div id="comparison" hidden>
-<select id="reference" aria-label="H4M reference screen"></select>
-<select id="compareMode" aria-label="Compare with H4M"><option value="design">Pack design</option><option value="original">Original pixels</option><option value="overlay">Skin overlay</option><option value="split">Split view</option></select>
+<select id="reference" aria-label="PortaPack reference screen"></select>
+<select id="compareMode" aria-label="Compare with device"><option value="design">Pack design</option><option value="original">Original pixels</option><option value="overlay">Skin overlay</option><option value="split">Split view</option></select>
 <input id="divider" type="range" aria-label="Original screen width" min="0" max="240" value="120" hidden>
 </div>
 <div id="transport"></div>
-<div class="bottom"><span id="spec">240 × 320 · RGB565</span><button id="help">How to use</button></div>
+<div class="bottom"><select id="target" aria-label="Preview device" title="Preview device and installation guide"><option value="pro">H4M · Pro R1</option><option value="h2">H2 · One R9</option></select><span id="spec">240 × 320 · RGB565</span><button id="help">How to use</button></div>
 </section>
-<aside class="right"><div class="seg" id="sections"><button data-section="Apps">Apps</button><button data-section="Layout">Layout</button><button data-section="Artwork">Artwork</button></div><div id="inspector"></div><div id="applyBar"><button id="apply" class="cta">Send skin to H4M</button><small id="state">V1 Beta · H4M + HackRF Pro R1</small></div></aside>
+<aside class="right"><div class="seg" id="sections"><button data-section="Apps">Apps</button><button data-section="Layout">Layout</button><button data-section="Artwork">Artwork</button></div><div id="inspector"></div><div id="applyBar"><button id="apply" class="cta">Send skin</button><small id="state">V1 Beta · H4M Pro or H2 One</small></div></aside>
 </main>
 <input id="file" type="file" hidden><dialog id="dialog"><form method="dialog"><button aria-label="Close dialog">×</button></form><div id="content"></div></dialog>
 <div id="notice" role="status"></div>

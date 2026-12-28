@@ -75,10 +75,25 @@ Object.assign(defaults,{
 });
 const defaultSymbol=(m,key)=>key==='Audio'&&m==='Settings'?'sound':defaults[key];
 const appNames=[...new Set(Object.values(menus).flat())],images=new Map(),labels=Object.keys(menus);
+let targetModel='pro';
+// R9 reference lacks the Pro FPGA and the optional battery gauge. Extra SD
+// apps and the codec name depend on the card and hardware on the unit.
+const h2Peripherals={MAX2839:'MAX2831',Si5351A:'Si5351C'};
+function referenceName(m,key){
+ return targetModel==='h2'&&m==='Peripherals'&&Object.hasOwn(h2Peripherals,key)?h2Peripherals[key]:key
+}
+const targetMenus=()=>targetModel==='h2'?previewMenus.filter(m=>m!=='Pro Debug'):previewMenus;
 const sharedGrids=['Debug','Pro Debug','Peripherals'];
 const styleGroup=m=>sharedGrids.includes(m)?'Utilities':m;
 const previewMenus=typeof menuExtras==='undefined'?labels:[...labels,'Games',...sharedGrids];
 function visibleNames(s,m){
+ // The firmware reorders recognised entries in place. Other apps retain
+ // their original positions, including on the One's different SD app tier.
+ if(targetModel==='h2'&&typeof h2Reference!=='undefined'&&h2Reference[m]){
+  const slots=h2Reference[m],keys=(s.order[m]||[]).filter(k=>slots.includes(k));
+  let i=0;
+  return slots.map(k=>keys.includes(k)?keys[i++]:k)
+ }
  const result=[...(s.order[m]||[])];
  if(typeof menuExtras!=='undefined')for(const [key,[,pos]] of Object.entries(menuExtras[m]||{})){
   if(!result.includes(key))result.splice(pos<0?result.length:pos,0,key)
@@ -125,7 +140,7 @@ function nativeText(g,str,x,y,width,color){
 }
 function needsNativeTile(s,m,key,index,count){
  if(typeof menuExtras==='undefined'||!key)return false;
- if(menuExtras[m]?.[key])return true;
+ if(menuExtras[m]?.[referenceName(m,key)]||(targetModel==='h2'&&Object.hasOwn(h2Icons,key)))return true;
  // The H4M stores full artwork per grid position. When the encoder shifts a
  // row, Mayhem uses the matching skin panel and its live glyph at the new spot.
  return typeof nativeGridIcons!=='undefined'&&!!nativeGridIcons[m]?.[key]&&s.order[m].indexOf(key)%count!==index
@@ -144,7 +159,7 @@ function nativeTile(g,s,m,index,key,focus,wall){
  nativeText(g,title,x+Math.floor((span-title.length*width)/2),top+20,width,focus?sel:readable(s.ink,s.panel,4.5))
 }
 function nativeBadge(name,m,ink){
- const data=menuExtras[m]?.[name]?.[0]??(typeof nativeGridIcons!=='undefined'&&nativeGridIcons[m]?.[name]);return nativeMask(data,ink)
+ const data=(targetModel==='h2'&&Object.hasOwn(h2Icons,name)?h2Icons[name]:null)??menuExtras[m]?.[referenceName(m,name)]?.[0]??(typeof nativeGridIcons!=='undefined'&&nativeGridIcons[m]?.[name]);return nativeMask(data,ink)
 }
 function nativeMask(data,ink){
  if(!data)return '';
@@ -253,7 +268,7 @@ function render(s=S,m=menu,sel=selected,which=view,fx=null,offset=null){
   else paintTile(z,pageStyle,m,i,focus,wall,fx)
  }
  g.drawImage(b,0,0,240,288,0,16,240,288);g.fillStyle=s.ink;g.font=editionFont(s.font,10);g.fillText(m==='Home'?s.subtitle:'‹ BACK',6,315,178);g.textAlign='right';g.fillText((sel+1)+' / '+names.length,234,315)}
- g.textAlign='left';g.font=editionFont(s.font,10);g.fillStyle=s.trim;g.fillText('///',4,12,14);g.fillStyle=s.ink;g.fillText(m==='Home'||which==='Boot'?s.caption:m,20,12,124);g.font='10px monospace';g.fillText('SD   14:32',150,12);g.strokeStyle=s.ink;g.strokeRect(218.5,4.5,15,7);g.fillRect(220,6,10,4);g.fillRect(235,6,1,4);
+ g.textAlign='left';g.font=editionFont(s.font,10);g.fillStyle=s.trim;g.fillText('///',4,12,14);g.fillStyle=s.ink;g.fillText(m==='Home'||which==='Boot'?s.caption:m,20,12,124);g.font='10px monospace';g.fillText('SD   14:32',150,12);if(targetModel==='pro'){g.strokeStyle=s.ink;g.strokeRect(218.5,4.5,15,7);g.fillRect(220,6,10,4);g.fillRect(235,6,1,4)}
  if(which==='Menu'&&typeof nativeFonts!=='undefined'){
   // Time and radio indicators are examples. Console supplies the live status strip.
   g.fillStyle='#000';g.fillRect(0,0,240,16);
@@ -261,11 +276,11 @@ function render(s=S,m=menu,sel=selected,which=view,fx=null,offset=null){
   const accent='rgb('+s.accent.slice(1).match(/../g).map((c,i)=>128+((parseInt(c,16)>>1)&(i===1?124:120))).join(',')+')';
   nativeText(g,m==='Home'?(s.caption||'MR GLASS').slice(0,15):'< '+m,2,0,8,accent);
   nativeText(g,'SD   14:32',155,4,5,'#eee');
-  g.strokeStyle='#fff';g.strokeRect(218.5,4.5,15,7);g.fillStyle='#fff';g.fillRect(220,6,10,4);g.fillRect(235,6,1,4);
+  if(targetModel==='pro'){g.strokeStyle='#fff';g.strokeRect(218.5,4.5,15,7);g.fillStyle='#fff';g.fillRect(220,6,10,4);g.fillRect(235,6,1,4)}
   if(m==='Home'){
    g.fillStyle='#000';g.fillRect(0,304,240,16);
    g.drawImage(images.get(nativeMask(searchMask,'#fff')),0,304);
-   nativeText(g,'MRGLS.V1.BETA',18,308,5,accent);nativeText(g,'14:32:00',176,304,8,'#fff')
+   nativeText(g,targetModel==='h2'?'MRGLS.H2.B1':'MRGLS.V1.BETA',18,308,5,accent);nativeText(g,'14:32:00',176,304,8,'#fff')
   }else{
    g.fillStyle='#080810';g.fillRect(0,304,240,16);
    const pageButton=(x,label)=>{nativeText(g,label,x+45,308,5,accent);g.fillRect(x+4,304,112,1)};

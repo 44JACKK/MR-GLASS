@@ -80,7 +80,44 @@ for(const file of ['.ppfw.tar','APPS/mrglass.ppmp','skin.mrglass'])assert(!direc
 output("active.zip",direct);
 const v1=deviceIdentity('Mayhem Version:    MRGLS.V1.BETA\\r\\nMR GLASS:    3\\r\\n');
 assert(v1.full&&v1.scenes&&v1.label==='MR GLASS V1 Beta');
-const proInfo='Mayhem Version:   MRGLS.V1.BETA\\r\\nHackRF Board Rev: HackRF Pro R1\\r\\nFlash Runtime:    4MB\\r\\n';
+const proInfo='Mayhem Version:   MRGLS.V1.BETA\\r\\nHackRF Board Rev: HackRF Pro R1\\r\\nDevice: HackRF Pro\\r\\nFlash Runtime:    4MB\\r\\nFlash Current: 3MB\\r\\n';
+const oneInfo='Mayhem Version: MRGLS.H2.B1\\r\\nHackRF Board Rev: HackRF R9\\r\\nDevice: HackRF One\\r\\nFlash Runtime: 1MB\\r\\nFlash Current: 1MB\\r\\nMR GLASS: 3\\r\\n';
+assert.equal(checkBoard(proInfo),'pro');
+assert.equal(checkBoard(oneInfo),'h2');
+assert(deviceIdentity(oneInfo).label.includes('One R9'));
+for(const bad of ['R9','HackRF One','1MB','H2.B1','Current'])assert.throws(()=>checkBoard(oneInfo.replace(bad,'other')));
+assert.throws(()=>checkBoard(oneInfo+proInfo));
+assert.throws(()=>checkBoard(oneInfo.replace('MRGLS.H2.B1','MRGLS.V1.BETA')));
+targetModel='h2';
+assert(!targetMenus().includes('Pro Debug'));
+assert(!visibleNames(S,'Debug').includes('Pro Debug'));
+assert(!visibleNames(S,'Settings').includes('Battery'));
+assert(!visibleNames(S,'Peripherals').includes('FPGA'));
+for(const key of ['MAX2839','Si5351A']){
+ assert(visibleNames(S,'Peripherals').includes(key));
+ assert(needsNativeTile(S,'Peripherals',key,1,12));
+}
+let referenceCount=0;
+for(const m of targetMenus()){
+ const names=visibleNames(S,m);
+ if(m!=='Home'){
+  referenceCount+=names.length;
+  assert.deepEqual(names,h2Reference[m]);
+ }
+ for(let i=0;i<names.length;i+=tiles(S,m))render(S,m,i,'Menu');
+ render(S,m,names.length-1,'Menu');
+}
+assert.equal(referenceCount,173);
+assert.equal(visibleNames(S,'Utilities').at(-1),'MR.GLASS');
+assert.equal(visibleNames(S,'Receive')[13],'AIS Boats');
+const flipped=structuredClone(S);
+flipped.order.Receive.reverse();
+const reordered=visibleNames(flipped,'Receive');
+assert.equal(reordered[0],'Weather');
+assert.equal(reordered[13],'AIS Boats');
+assert.equal(new Set(reordered).size,56);
+console.log('H2 menu preview passed all eight reference lists, scrolling and reordered core entries.');
+targetModel='pro';
 checkBoard(proInfo);
 for(const bad of ['Pro R1','4MB','V1.BETA'])assert.throws(()=>checkBoard(proInfo.replace(bad,'other')));
 assert(!deviceIdentity('Mayhem Version: v3.0.0').full);
@@ -92,13 +129,13 @@ output('Solar-Drift.mrglass',project());
 // Chrome's native picker and permission dialog still need a manual check.
 {
  let rx=[],opened=false,released=0,closed=false;
- const tx=[];
+ const tx=[];let infoReply=proInfo+'MR GLASS:    3\\r\\n';
  const mock={
   async open(opts){assert.equal(opts.baudRate,115200);opened=true},
   writable:{getWriter:()=>({write:async data=>{
     const cmd=decoder.decode(data).trim();
     tx.push(cmd);
-    const answers={'':'',info:proInfo+'MR GLASS:    3\\r\\n',help:'mkdir frb fwb fseek ftruncate filesize fclose fopen unlink\\r\\n'};
+    const answers={'':'',info:infoReply,help:'mkdir frb fwb fseek ftruncate filesize fclose fopen unlink\\r\\n'};
     assert(Object.hasOwn(answers,cmd));
     rx.push(bytes(cmd+'\\r\\n'+answers[cmd]+'ch> '));
   },releaseLock:()=>released++})},
@@ -109,11 +146,19 @@ output('Solar-Drift.mrglass',project());
  const usb=new SerialCard();
  await usb.connect();assert(opened&&usb.scenes&&usb.label==='MR GLASS V1 Beta');
  assert.deepEqual(tx,['','info','help']);
- await usb.close();assert(closed&&released===2);
+ await usb.close();assert(closed&&released===2&&usb.model==='pro');
+ infoReply=oneInfo;closed=false;
+ const one=new SerialCard();await one.connect();
+ assert.equal(one.model,'h2');assert(one.scenes&&one.full);
+ await one.close();assert(closed&&released===4);
+ infoReply=oneInfo.replace('HackRF R9','HackRF R10');
+ const wrong=new SerialCard();
+ await assert.rejects(()=>wrong.connect(),/Board and firmware/);await wrong.close();
+ assert.deepEqual(tx.slice(-2),['','info']);
  navigator.serial.requestPort=async()=>{throw Object.assign(Error('No port selected'),{name:'NotFoundError'})};
  const none=new SerialCard();
  await assert.rejects(()=>none.connect(),/No port selected/);await none.close();
- assert.equal(tx.length,3);
+ assert.deepEqual(tx,['','info','help','','info','help','','info']);
  console.log('Web Serial stub passed selection, handshake, capability detection, cancellation and port release.');
 }
 let serial=new SerialCard(),store={},name='',pos=0,pending=0,replies=new Uint8Array();

@@ -12,11 +12,18 @@ function deviceIdentity(info){
  ensure(version,'Mayhem did not report a version. Return to Home and reconnect.');
  const support=info.match(/^MR GLASS:[ \t]*([23])[ \t]*\r?$/m)?.[1];
  const scenes=support==='3';
- return {label:scenes&&version==='MRGLS.V1.BETA'?'MR GLASS V1 Beta':(support?'':'Mayhem ')+version,full:!!support,scenes}
+ return {label:scenes&&version==='MRGLS.H2.B1'?'MR GLASS V1 Beta · H2 / One R9':scenes&&version==='MRGLS.V1.BETA'?'MR GLASS V1 Beta':(support?'':'Mayhem ')+version,full:!!support,scenes}
 }
 function checkBoard(info){
- const pro=/^HackRF Board Rev:[ \t]+HackRF Pro R1\s*$/m.test(info)&&/^Flash Runtime:[ \t]+4MB\s*$/m.test(info);
- ensure(pro&&/^Mayhem Version:[ \t]+MRGLS\.V1\.BETA\s*$/m.test(info),'Use MR GLASS V1 Beta on HackRF Pro R1 with 4 MB flash. No files were written.');
+ function value(field){
+  const matches=info.split(/\r?\n/).filter(line=>line.startsWith(field+':'));
+  return matches.length===1?matches[0].slice(field.length+1).trim():'';
+ }
+ const version=value('Mayhem Version'),board=value('HackRF Board Rev'),device=value('Device');
+ const runtime=value('Flash Runtime'),current=value('Flash Current');
+ if(version==='MRGLS.V1.BETA'&&board==='HackRF Pro R1'&&device==='HackRF Pro'&&runtime==='4MB'&&current==='3MB')return 'pro';
+ if(version==='MRGLS.H2.B1'&&/^(HackRF )?R9$/.test(board)&&device==='HackRF One'&&runtime==='1MB'&&current==='1MB')return 'h2';
+ throw Error('Board and firmware do not match a V1 Beta build. Check the flash guide for your radio. No files were written.');
 }
 class SerialCard{
  async connect(){
@@ -27,7 +34,7 @@ class SerialCard{
  this.buf=new Uint8Array();await this.writer.write(bytes('\r'));await this.until('ch> ');
  const info=await this.command('info');
  Object.assign(this,deviceIdentity(info));
- if(this.scenes)checkBoard(info);
+ if(this.scenes)this.model=checkBoard(info);
  const help=await this.command('help');
  ensure(['mkdir','frb','fwb','fseek','ftruncate','filesize','fclose','fopen','unlink'].every(k=>help.split(/\s+/).includes(k)),'This firmware lacks file commands. Use the SD card option.');
  }
@@ -49,7 +56,7 @@ class SerialCard{
  if(pos>=0)return decoder.decode(this.take(pos+end.length)).slice(0,pos);
  ensure(this.buf.length<65536,'USB response too large');await this.more()}
  }
- async echo(cmd){ensure(!this.failed,'Reconnect the H4M.');await this.writer.write(bytes(cmd+'\r'));await this.until(cmd+'\r\n')}
+ async echo(cmd){ensure(!this.failed,'Reconnect the PortaPack.');await this.writer.write(bytes(cmd+'\r'));await this.until(cmd+'\r\n')}
  async command(cmd){await this.echo(cmd);return (await this.until('ch> ')).trim()}
  async ok(cmd){ensure(await this.command(cmd)==='ok','Mayhem could not complete '+cmd.split(' ')[0]+'. Check the card and cable.')}
  async withFile(p,fn){
@@ -82,7 +89,7 @@ class SerialCard{
  await this.withFile(p,async()=>{
  for(let j=0;j<a.length;j+=512){let chunk=a.slice(j,j+512);
  await this.echo('fwb '+chunk.length);const ready=(await this.until('\r\n')).trim();ensure(ready==='send '+chunk.length+' bytes');
- // Pace writes to the H4M's 64-byte USB endpoint.
+ // Pace writes to the PortaPack’s 64-byte USB endpoint.
  for(let k=0;k<chunk.length;k+=64){
   await this.writer.write(chunk.subarray(k,k+64));
   if(k+64<chunk.length)await new Promise(done=>setTimeout(done,1))
@@ -152,8 +159,9 @@ async function transfer(c,changes,save){
  throw Error(e.message+(ok?' Previous files restored.':' Restore incomplete. Reconnect and check the saved backup.'))
  }}
 function describe(){
- $('apply').textContent=card?'Device options':'Send skin to H4M';
- $('connect').textContent=card?'Connected':'Connect H4M';$('state').textContent=card?card.label+' · '+(card.full?'Menu support':card.folder?'Mounted card':'Splash support'):'V1 Beta · H4M + HackRF Pro R1'
+ $('target').disabled=!!card?.model;
+ $('apply').textContent=card?'Device options':'Send skin';
+ $('connect').textContent=card?'Connected':'Connect USB';$('state').textContent=card?card.label+' · '+(card.full?'Menu support':card.folder?'Mounted card':'Splash support'):'V1 Beta · H4M Pro or H2 One'
 }
 function failure(e){modal('Connection or file error','<p>'+esc(e.message)+'</p><p>Check the cable and card, and close any other serial tab. An interrupted transfer may require a restart before reconnecting.</p>')}
 async function disconnect(){if(busy)return;let c=card;card=null;describe();try{await c?.close()}catch{}}
@@ -164,7 +172,7 @@ async function link(c){
  const usb=c instanceof SerialCard;
  lock(usb?'Choose your PortaPack':'Choose the microSD card');
  progress(usb?'Select the Mayhem serial port in the browser prompt, then choose Connect.':'Select the top folder on the card and allow access.');
- try{await c.connect();card=c;describe();unlock();review()}
+ try{await c.connect();if(c.model)selectTarget(c.model);card=c;describe();unlock();review()}
  catch(e){
   try{await c.close()}catch{}
   unlock();
@@ -181,7 +189,7 @@ function connect(){
  repeatFrame=false;clearTimeout(refreshTimer);
  if(card)return review();
  modal('Send a skin',
-  '<p>Return to Home and disconnect Mayhem Hub first. To use a full skin, check that Home shows <strong>MRGLS.V1.BETA</strong> on your H4M with HackRF Pro R1.</p>'+
+  '<p>Return to Home and disconnect Mayhem Hub first. Check Home for <strong>MRGLS.V1.BETA</strong> on H4M Pro or <strong>MRGLS.H2.B1</strong> on H2 One. USB detects your radio automatically.</p>'+
   '<button class="cta" id="serial">Connect via USB</button>'+
   (navigator.serial?'<p>Choose the PortaPack Mayhem serial port in the browser prompt. You can review the connection before writing any files.</p>':'<p>USB is unavailable in this browser. Open index.html in desktop Chrome or Edge.</p>')+
   '<button id="folder">Choose microSD folder</button>'+
@@ -239,7 +247,7 @@ async function runTransfer(changes,restore){
    ensure(installed&&(hasSelector()?equal(installed,selectorImage(true)):true),'Select “Include the MR.GLASS companion app” to install the matching switcher with this slot.')
   }
   await transfer(card,changes,restore?null:backupRecord);
-  const next=restore?'Restart to reload the restored files.':library?'Open Utilities → MR.GLASS, choose your slot, then Preview and Apply.':'Restart the H4M to load the files. To show the boot image, enable it in Settings → Splash settings.';
+  const next=restore?'Restart to reload the restored files.':library?'Open Utilities → MR.GLASS, choose your slot, then Preview and Apply.':'Restart the PortaPack to load the files. To show the boot image, enable it in Settings → Splash settings.';
   modal(restore?'Backup restored':'Transfer verified','<p>Studio read back every changed file. '+(card.folder?'Safely eject the card. ':'')+next+'</p><button class="cta" id="done">Done</button>');
   $('done').onclick=()=>$('dialog').close()
  }catch(e){failure(e)}finally{unlock();if(card?.failed)await disconnect()}

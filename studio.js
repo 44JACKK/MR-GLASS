@@ -13,12 +13,12 @@ function updateDeviceText(){
  if(hint){
   const style=look();
   hint.textContent=view==='Boot'?'Boot plays the colour sequence, then shows your still artwork.':
-   rainOnDevice(style,menu)?'H4M effect · Digits fall between the two columns.':
-   style.motion==='Rain'?(dims(style,menu)[0]===80&&menu!=='Home'?'This menu uses three columns. The H4M shows a still background here.':'For live Rain, use two columns, Sides and a side width of 96 px or less.'):
-   style.motion==='Off'?'Background motion is off.':'Choose Studio effects to preview '+style.motion+'. On the H4M this background stays still.'
+   rainOnDevice(style,menu)?'Device effect · Digits fall between the two columns.':
+   style.motion==='Rain'?(dims(style,menu)[0]===80&&menu!=='Home'?'This menu uses three columns. The device shows a still background here.':'For live Rain, use two columns, Sides and a side width of 96 px or less.'):
+   style.motion==='Off'?'Background motion is off.':'Choose Studio effects to preview '+style.motion+'. On the device this background stays still.'
  }
  const info=$('deviceText');
- if(info)info.textContent='H4M text · '+(hardwareText(S.caption,15)||'MR GLASS')+'. Status icons may shorten the title. Boot keeps the full text.';
+ if(info)info.textContent='Home text · '+(hardwareText(S.caption,15)||'MR GLASS')+'. Status icons may shorten the title. Boot keeps the full text.';
 }
 function sync(){
  updateDeviceText();updateChrome();draw();persist();$('undo').disabled=!past.length;$('redo').disabled=!future.length}
@@ -98,7 +98,7 @@ function inspector(){
  controls+=panel('Colour sequence',row('Enable','<input type="checkbox" aria-label="Enable sequence" data-key="enabled" '+(S.enabled?'checked':'')+'>')+'<div class="stops">'+S.stops.map((c,i)=>'<button aria-label="Colour '+(i+1)+'" style="background:'+c+'" data-stop="'+i+'" class="'+(i===stop?'active':'')+'"></button>').join('')+'</div>'+color('Step '+(stop+1),'stop',S.stops[stop])+sub(btn('addStop','+ Colour'),btn('delStop','− Colour'))+range('Per step','duration',450,1600,'ms')+select('Transition','effect',['Fade','Step'])+'<p class="hint">The separate boot image works on stock Mayhem. The menu skin and colour sequence need MR GLASS firmware.</p>')
  }
  if(section==='Artwork')controls+=panel('Wallpaper',
- (stillSource(L)?'<p class="hint">Static personal wallpaper</p>':select('Motion','motion',['Off','Rain','Radar','Glitter'])+(view==='Menu'?row('Preview motion','<select id="deviceFx" aria-label="Preview motion"><option value="device" '+(!pauseFx&&deviceFx?'selected':'')+'>On H4M</option><option value="studio" '+(!pauseFx&&!deviceFx?'selected':'')+'>Studio effects</option><option value="off" '+(pauseFx?'selected':'')+'>Paused</option></select>'):'')+
+ (stillSource(L)?'<p class="hint">Static personal wallpaper</p>':select('Motion','motion',['Off','Rain','Radar','Glitter'])+(view==='Menu'?row('Preview motion','<select id="deviceFx" aria-label="Preview motion"><option value="device" '+(!pauseFx&&deviceFx?'selected':'')+'>On device</option><option value="studio" '+(!pauseFx&&!deviceFx?'selected':'')+'>Studio effects</option><option value="off" '+(pauseFx?'selected':'')+'>Paused</option></select>'):'')+
  '<p class="hint" id="fxHint"></p>')+sub(btn('wall','Upload image'),btn('clearwall','Use preset'))+range('Zoom','zoom',100,250)+range('Horizontal','panX')+range('Vertical','panY')+range('Darken','shade')+range('Scanlines','grain',0,70));
  if(section==='Artwork')controls+=panel('Logo overlay',sub(btn('logo','Upload logo'),btn('clearlogo','Remove'))+(S.logo?row('Visible','<input aria-label="Visible" type="checkbox" data-key="showLogo" '+(S.showLogo?'checked':'')+'>')+range('Opacity','logoOpacity')+range('Width','logoSize',12,320,'px')+range('X','logoX',0,240,'')+range('Y','logoY',0,304,''):'<p class="hint">Transparent PNGs work well. Your logo sits behind the menu icons and on the boot artwork.</p>'));
  el.innerHTML=controls;el.scrollTop=scroll;
@@ -180,7 +180,7 @@ function transport(){
  if(view==='Console')return;
  const t=$('transport');
  if(view==='Menu'){
- t.innerHTML='<button id="minus" aria-label="Previous app">‹</button><select aria-label="Preview menu" id="menu">'+previewMenus.map(m=>'<option '+(m===menu?'selected':'')+'>'+m+'</option>').join('')+'</select><button id="plus" aria-label="Next app">›</button><button id="enter">Open ↵</button>';
+ t.innerHTML='<button id="minus" aria-label="Previous app">‹</button><select aria-label="Preview menu" id="menu">'+targetMenus().map(m=>'<option '+(m===menu?'selected':'')+'>'+m+'</option>').join('')+'</select><button id="plus" aria-label="Next app">›</button><button id="enter">Open ↵</button>';
  $('menu').onchange=e=>{menu=e.target.value;selected=0;renderUI();playCue(look().cue,'open')};
  $('minus').onclick=()=>move(-1);$('plus').onclick=()=>move(1);$('enter').onclick=enter;
  const total=visibleNames(S,menu).length;
@@ -202,7 +202,7 @@ function renderUI(){
  gallery();inspector();transport();comparisonUI();sync();animatePreview()
 }
 function move(n){playCue(look().cue,'move');let l=visibleNames(S,menu).length;if(selected+n>=0)selected=Math.min(l-1,selected+n);draw();inspector()}
-function enter(){playCue(look().cue,'open');const k=visibleNames(S,menu)[selected];if(previewMenus.includes(k)){menu=k;selected=0;renderUI()}else msg(k+' · This is a layout preview. No app was launched.')}
+function enter(){playCue(look().cue,'open');const k=visibleNames(S,menu)[selected];if(targetMenus().includes(k)){menu=k;selected=0;renderUI()}else msg(k+' · This is a layout preview. No app was launched.')}
 function hit(e){let r=$('screen').getBoundingClientRect(),[w,h]=dims(S,menu),x=(e.clientX-r.left)*240/r.width,y=(e.clientY-r.top)*320/r.height-16;if(x<0||x>=240||y<0||y>=288)return -1;
  let count=tiles(S,menu),n=currentPage()+Math.floor(y/h)*(240/w)+Math.floor(x/w);return n<visibleNames(S,menu).length?n:-1}
 let drag=-1;
@@ -288,33 +288,54 @@ $('export').onclick=()=>{
  $('bmp').onclick=()=>download('splash.bmp',bmp(),'image/bmp');
  $('png').onclick=()=>$('screen').toBlob(b=>download(slug()+'.png',b,'image/png'))
 };
+function selectTarget(model){
+ if(!['pro','h2'].includes(model))return;
+ $('target').value=model;
+ if(targetModel===model)return;
+ targetModel=model;
+ try{localStorage.setItem('mrglass.target',model)}catch{}
+ if(['PORTAPACK H4M','PORTAPACK H2'].includes(S.subtitle))S.subtitle=model==='h2'?'PORTAPACK H2':'PORTAPACK H4M';
+ if(!targetMenus().includes(menu))menu='Home';
+ selected=0;viewport={menu,start:0};
+ renderUI()
+}
+$('target').onchange=e=>selectTarget(e.target.value);
 function firmwareGuide(){
+ const h2=targetModel==='h2';
+ const name=h2?'H2 + HackRF One R9':'H4M + HackRF Pro R1';
+ const file=h2?'MRGLS-H2-One-V1-Beta.ppfw.tar':'MRGLS.V1.BETA-H4M-Pro.ppfw.tar';
+ const version=h2?'MRGLS.H2.B1':'MRGLS.V1.BETA';
+ const stock=h2?'OCI_hackrf_mayhem_v3.0.0.ppfw.tar':'OCI_hpro_mayhem_v3.0.0.ppfw.tar';
  const instructions='https://github.com/portapack-mayhem/mayhem-firmware/wiki/Update-firmware';
- const hub='https://hackrf.app/';
- const link=(url,label,cls='')=>'<a class="guideLink '+cls+'" target="_blank" rel="noopener noreferrer" href="'+url+'">'+label+' ↗</a>';
- modal('Flash MR GLASS firmware',
-  '<p class="buildName">V1 Beta · H4M + HackRF Pro R1 · 4 MB</p>'+
-  '<p>Already see <strong>MRGLS.V1.BETA</strong> on Home? Close this guide and choose <strong>Connect H4M</strong> to change skins.</p>'+
-  '<p>Studio edits skins. Install the Pro firmware from microSD or Mayhem Hub. Start with Mayhem running and back up the microSD. The update replaces matching apps, the active skin, the splash and slots 05–06.</p>'+
-  '<p>Extract the project ZIP and keep <strong>MRGLS.V1.BETA-H4M-Pro.ppfw.tar</strong> intact. Only use it with the Pro R1.</p><h3>Install offline</h3><p>Copy the file into the FIRMWARE folder on the card. Put the card back in the device. From Home, choose <strong>Utilities → Flash Utility</strong>, select the file and confirm. Wait for restart and check Home for <strong>MRGLS.V1.BETA</strong>.</p><h3>Install with Mayhem Hub over USB</h3><ol class="installSteps">'+
-  '<li>Connect by USB data cable. In Chrome or Edge open Mayhem Hub, select <strong>Connect Device</strong> and choose the PortaPack. Confirm <strong>HackRF Pro</strong> before continuing.</li>'+
-  '<li>Choose <strong>Manage Firmware → Flash custom firmware</strong>. Selecting the .ppfw.tar starts the update immediately. Keep power and USB connected until restart.</li>'+
-  '<li>Look for <strong>MRGLS.V1.BETA</strong> on Home. Disconnect Hub before connecting Studio.</li></ol>'+
-  (card?'<button id="disconnectGuide">Disconnect from Studio first</button>':link(hub,'Open Mayhem Hub','cta'))+
+ const link=(url,label)=>'<a class="guideLink" target="_blank" rel="noopener noreferrer" href="'+url+'">'+label+' ↗</a>';
+ modal('Install MR GLASS',
+  '<p>Match the radio inside your PortaPack. The two packages are not interchangeable.</p>'+
+  '<label>Hardware <select id="guideTarget" '+(card?.model?'disabled':'')+'><option value="pro">H4M + HackRF Pro R1</option><option value="h2">H2 + HackRF One R9</option></select></label>'+
+  '<p class="buildName">'+file+'</p>'+
+  '<p>Already see <strong>'+version+'</strong> on Home? Close this guide and choose <strong>Connect USB</strong> to change skins.</p>'+
+  '<h3>Install from microSD</h3><ol class="installSteps">'+
+  '<li>Start with Mayhem running on your '+name+'. Back up the card. This replaces matching apps, the active skin, splash and slots 05–06.</li>'+
+  '<li>Extract the project ZIP. Copy the file above into <strong>FIRMWARE</strong> on your FAT32 card. Keep the .ppfw.tar intact.</li>'+
+  '<li>Reinsert the card. From Home open <strong>Utilities → Flash Utility</strong>. Choose the file and confirm. Keep power connected through restart. Check Home for <strong>'+version+'</strong>.</li></ol>'+
+  '<details><summary>Install over USB with Mayhem Hub</summary><p>Studio edits skins. Hub can install firmware on a running Mayhem device. With the card inserted, use Chrome or Edge and a USB data cable. Connect Device, confirm your radio, then choose <strong>Manage Firmware → Flash custom firmware</strong>. Selecting the package starts the update immediately. Wait for restart and disconnect Hub before using Studio.</p>'+
+  (card?'<button id="disconnectGuide">Disconnect Studio</button>':link('https://hackrf.app/','Open Mayhem Hub'))+'</details>'+
   '<details><summary>Return to stock or start without Mayhem</summary>'+
-  '<p>In Hub, confirm HackRF Pro and choose Manage Firmware → Update to latest stable release. Restore your original SD files, including splash.bmp.</p>'+
-  '<p>Hub requires compatible Mayhem already running. If missing or unbootable, follow the first-install and recovery instructions for your board.</p>'+link(instructions,'Mayhem update and recovery guide')+'</details>');
+  '<p>To restore Mayhem v3.0.0, use the same microSD steps with <strong>'+stock+'</strong>. Restore the original card files including splash.bmp.</p>'+
+  link('https://github.com/portapack-mayhem/mayhem-firmware/releases/tag/v3.0.0','Download Mayhem v3.0.0')+
+  '<p>For factory HackRF firmware or a board that cannot boot, follow the official steps for your radio first.</p>'+link(instructions,'First install and recovery')+'</details>');
+ $('guideTarget').value=targetModel;
+ $('guideTarget').onchange=e=>{selectTarget(e.target.value);firmwareGuide()};
  if(card)$('disconnectGuide').onclick=async()=>{await disconnect();firmwareGuide()}
 }
 $('firmware').onclick=firmwareGuide;
 $('help').onclick=()=>{
  modal('Use MR GLASS',
-  '<p><strong>Studio runs locally.</strong> You can design without a device. Sending a complete skin requires MR GLASS firmware on an H4M with HackRF Pro R1.</p>'+
+  '<p><strong>Studio runs locally.</strong> You can design without a device. Sending a complete skin requires MR GLASS firmware on H4M + Pro R1 or H2 + One R9. Select your hardware below the preview.</p>'+
   '<button id="firmwareHelp">Flash guide and return to stock</button>'+
   '<p><strong>Design.</strong> Pick a skin or add your own image. Click a tile to edit it. Drag to reorder. Double-click a menu to open it. Escape returns Home.</p>'+
-  '<p><strong>Apply.</strong> Connect over USB or export an active skin ZIP. To keep designs on the card, save to an inactive slot. On the H4M Home screen choose Utilities, press NEXT until MR.GLASS appears, then choose a skin → Preview → Apply → Exit.</p>'+
-  '<p><strong>Motion.</strong> Try Ghost or Cipher. In Artwork, On H4M shows the falling digits. Choose Studio effects for interactive rain, radar and glitter. Those effects stay in the editor.</p>'+
-  '<p><strong>Compare.</strong> Console reads the screen on your H4M. Use Original pixels or Split view to compare with Design. Overlays stay in the preview.</p>');
+  '<p><strong>Apply.</strong> Connect over USB or export an active skin ZIP. To keep designs on the card, save to an inactive slot. On the device Home screen choose Utilities, press NEXT until MR.GLASS appears, then choose a skin → Preview → Apply → Exit.</p>'+
+  '<p><strong>Motion.</strong> Try Ghost or Cipher. In Artwork, On device shows the falling digits. Choose Studio effects for interactive rain, radar and glitter. Those effects stay in the editor.</p>'+
+  '<p><strong>Compare.</strong> Console reads the screen on your PortaPack. Use Original pixels or Split view to compare with Design. Overlays stay in the preview.</p>');
  $('firmwareHelp').onclick=firmwareGuide
 };
 (async()=>{
@@ -323,4 +344,9 @@ $('help').onclick=()=>{
  shelf='Starter';
  try{for(const item of featuredSkins){validate(item);await loadImages(item)}}
  catch{msg('A starter image could not be loaded.');shelf='Hacker'}
- try{saved=JSON.parse(localStorage.getItem('mrglass.mine')||'[]').map(validate);for(let q of saved)await loadImages(q);let draft=localStorage.getItem('mrglass.draft');if(draft){let q=validate(JSON.parse(draft));await loadImages(q);S=q}else S=preset(8)}catch{saved=[];msg('Could not reopen the local draft. Opening a preset.')}renderUI()})();
+ try{saved=JSON.parse(localStorage.getItem('mrglass.mine')||'[]').map(validate);for(let q of saved)await loadImages(q);let draft=localStorage.getItem('mrglass.draft');if(draft){let q=validate(JSON.parse(draft));await loadImages(q);S=q}else S=preset(8)}catch{saved=[];msg('Could not reopen the local draft. Opening a preset.')}
+ let storedModel;
+ try{storedModel=localStorage.getItem('mrglass.target')}catch{}
+ if(storedModel==='h2'||(!storedModel&&S.subtitle==='PORTAPACK H2'))selectTarget('h2');
+ else renderUI()
+})();

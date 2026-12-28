@@ -233,3 +233,8 @@ dialog summary{gap:12px}
  header nav button,header #firmware{padding-inline:5px;font-size:11px}
  .brand{font-size:13px}.brand small{font-size:7px}
 }
+
+.bottom #target{width:auto;min-width:0;padding:6px 9px;font:600 12px sans-serif;color:var(--hot);background:var(--well);border:var(--border);border-radius:7px}
+.bottom #spec{font-size:11px;text-align:center}
+.bottom #help{white-space:nowrap}
+@media(max-width:1120px){.bottom #spec{display:none}}

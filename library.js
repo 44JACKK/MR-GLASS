@@ -64,7 +64,7 @@ function presetLook(s){
  for(const key of styleKeys)target[key]=s[key];
  if(menu==='Home'&&localStyle&&view==='Menu')S.cols=s.cols;
  if(!localStyle||view!=='Menu'){
- if(['PORTAPACK H4M','ONYX'].includes(S.subtitle))S.subtitle=s.subtitle;S.name=s.name;S.stops=s.stops;if(!S.perMenu.Home)S.cols=s.cols;S.effect=s.effect;S.duration=s.duration;stop=0;
+ if(['PORTAPACK H4M','PORTAPACK H2','ONYX'].includes(S.subtitle))S.subtitle=targetModel==='h2'&&s.subtitle==='PORTAPACK H4M'?'PORTAPACK H2':s.subtitle;S.name=s.name;S.stops=s.stops;if(!S.perMenu.Home)S.cols=s.cols;S.effect=s.effect;S.duration=s.duration;stop=0;
  if([202,244,253].includes(S.captionY))S.captionY=s.captionY
  }
 }
@@ -126,7 +126,7 @@ function packLabel(b,family,name){
 }
 function packSummary(s){
  const label=editions[s.family].label;
- $('editionBanner').innerHTML=view==='Console'?'<strong>H4M</strong> <span>USB display</span>':
+ $('editionBanner').innerHTML=view==='Console'?'<strong>PortaPack</strong> <span>USB display</span>':
  '<i></i><strong>'+esc(s.source?personal.find(p=>p[0].split('.')[0]===s.source)?.[1]||S.name:themes[s.theme][0])+'</strong><span>'+esc(label)+' edition</span>';
  $('editionBanner').style.setProperty('--banner',s.accent);
  document.body.dataset.family=s.family
@@ -167,6 +167,6 @@ function editionControls(L,{select,range,text,color,row,btn,sub}){
  '<div class="minihead">Identity</div>'+text('Home title','caption')+text('Boot tagline','subtitle',S.subtitle,35)+
  '<div id="deviceText" class="hint"></div>'+
  '<div class="minihead">Studio previews only</div>'+select('Tile motion','tileMotion',['Off','Float','Slide','Pulse'])+select('Sound','cue',cueProfiles)+row('Editor audio','<button id="sampleCue" class="listen">Test cue</button><input id="audioOn" aria-label="Editor audio" type="checkbox" '+(cuesOn?'checked':'')+'>')+
- '<p class="hint">For the device preview, choose Artwork → Preview motion → On H4M. Try Ghost for blue digital rain.</p>'+
+ '<p class="hint">For the device preview, choose Artwork → Preview motion → On device. Try Ghost for blue digital rain.</p>'+
  sub(btn('savePack','Save copy'),btn('sharePack','Export pack'))+'</div>'
 }
