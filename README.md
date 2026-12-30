@@ -2,7 +2,7 @@
 
 # MR GLASS (BETA V2)
 
-**Custom PortaPack firmware by 44JACKK**, forked from [Mayhem v3.0.0](https://github.com/portapack-mayhem/mayhem-firmware/releases/tag/v3.0.0).
+**Open-source PortaPack firmware by 44JACKK**, forked from [Mayhem v3.0.0](https://github.com/portapack-mayhem/mayhem-firmware/releases/tag/v3.0.0).
 
 Design your menus in **MR GLASS Studio**, then switch skins on the PortaPack without a computer. Both tested setups use a **240 × 320 display** and a **FAT32 microSD card**.
 
@@ -12,6 +12,10 @@ BETA V2 is the project release name. The current flash packages retain their ori
 |---|---|---|---|
 | H4M + HackRF Pro R1 · 4 MB | [H4M Pro](https://github.com/44JACKK/MR-GLASS/raw/refs/heads/main/MRGLS.V1.BETA-H4M-Pro.ppfw.tar) | `MRGLS.V1.BETA` | Tested on one unit |
 | H2 + HackRF One R9 · 1 MB | [H2 One](https://github.com/44JACKK/MR-GLASS/raw/refs/heads/main/MRGLS-H2-One-V1-Beta.ppfw.tar) | `MRGLS.H2.B1` | Tested on one unit |
+
+**[Download the complete Beta V2 source for both boards](https://github.com/44JACKK/MR-GLASS/raw/refs/heads/main/MR-GLASS-Beta-V2-source.tar.gz)** · [Build and verify](BUILD.md) · [Source checksum](https://github.com/44JACKK/MR-GLASS/blob/main/SOURCE.sha256)
+
+The source includes the modified Mayhem firmware, bundled apps, Studio and the SD switcher. To read the code on GitHub, start with the [menu renderer](https://github.com/44JACKK/MR-GLASS/blob/main/firmware/mr_glass.hpp), [Studio](studio.js) or [switcher](selector.c). MR GLASS is distributed under [GPL-3.0-or-later](LICENSE).
 
 ![Gallery of custom MR GLASS launcher and menu designs with distinct colours, icons and artwork.](Gallery.png)
 
@@ -50,7 +54,7 @@ The SD updater and Hub both need working Mayhem. Follow the [official first-inst
 
 Open **Home → Utilities → NEXT → MR.GLASS**. On both test cards the switcher was on page two. Choose **05 Cyberpunk** or **06 Ghost**, then **Preview → Apply → Exit**. The menus change when you return Home. To see the boot image, enable it under **Settings → Splash settings** and restart.
 
-The firmware package includes the switcher and both skins. The optional [six-skin pack](MR-GLASS-SD.zip) adds Cipher, Game Boy Color, PS1 and GameCube. Back up the card, then merge the ZIP’s `APPS/` and `MRGLASS/` folders into the card root. **This replaces all six slots.**
+The firmware package includes the switcher and both skins. The optional [six-skin pack](https://github.com/44JACKK/MR-GLASS/raw/refs/heads/main/MR-GLASS-SD.zip) adds Cipher, Game Boy Color, PS1 and GameCube. Back up the card, then merge the ZIP’s `APPS/` and `MRGLASS/` folders into the card root. **This replaces all six slots.**
 
 ## Open and use the web editor
 

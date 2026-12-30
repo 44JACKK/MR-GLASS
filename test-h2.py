@@ -1,13 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check all register fields against the pinned source and the 1 MiB firmware archive."""
-import re,sys,struct,subprocess,tarfile,tempfile
+import hashlib,sys,struct,subprocess,tarfile,tempfile
 from pathlib import Path
 if not __debug__: raise SystemExit('Run without -O')
 root=Path(sys.argv[1]).resolve()
-assert subprocess.check_output(['git','-C',root,'rev-parse','HEAD'],text=True).strip()=='93e59c888f745a93899343cf7fc4784e124113f3'
 header='firmware/common/i2cdev_max17055.hpp'
+hashes={
+    header: 'f5777c31ff8b4725d3a0ef3207fea7e8539419ae1500e6bff8e7dbb9423d229e',
+    header.replace('.hpp','.cpp'): '7160200d7e912ff0674197ab6c0f7186ce8c1fcdd08a7aa5c48f7ebcd4b95e61',
+}
 def base(name):
-    return subprocess.check_output(['git','-C',root,'show','HEAD:'+name],text=True)
+    if len(sys.argv) == 3:
+        data = (Path(sys.argv[2])/name).read_bytes()
+    else:
+        data = subprocess.check_output(['git','-C',root,'show','HEAD:'+name])
+    assert hashlib.sha256(data).hexdigest() == hashes[name], 'Unexpected Mayhem register reference'
+    return data.decode()
 def entry(source):
     start=source.index('struct RegisterEntry {')
     return source[start:source.index('    };',start)+6]

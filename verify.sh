@@ -11,11 +11,16 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 src="$PWD"
 header=firmware/application/ui/mr_glass.hpp
-# Apply just the added header to an empty directory, independent of any checkout.
-GIT_CEILING_DIRECTORIES="$(dirname "$tmp")" git -C "$tmp" apply \
-    --include="$header" "$src/MR-GLASS.patch"
+if [ -n "${1:-}" ]; then
+    header="$1/$header"
+else
+    # Standalone host test in a checkout without the expanded firmware.
+    GIT_CEILING_DIRECTORIES="$(dirname "$tmp")" git -C "$tmp" apply \
+        --include="$header" "$src/MR-GLASS.patch"
+    header="$tmp/$header"
+fi
 # The harness supplies the Mayhem types. Keep all standard library includes.
-sed '/^#include "/d' "$tmp/$header" > "$tmp/testable.hpp"
+sed '/^#include "/d' "$header" > "$tmp/testable.hpp"
 
 python3 - "$tmp" <<'PYTHON'
 from pathlib import Path

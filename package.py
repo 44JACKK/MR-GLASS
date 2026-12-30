@@ -65,5 +65,6 @@ else:
     Path('Gallery.png').write_bytes(Path('build/skins/Gallery.png').read_bytes())
 artifacts=[pro_file,h2_file,library,Path('mrglass.ppmp'),Path('MR-GLASS.patch'),Path('H2-One.patch')]
 checks=''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name+'\n' for f in artifacts if f.is_file())
-Path('SHA256SUMS').write_text(checks)
+# Keep the release hashes independent of the files under test.
+Path('build/SHA256SUMS.local').write_text(checks)
 print(checks,end='')
